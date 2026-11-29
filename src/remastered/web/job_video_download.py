@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import shutil
 import subprocess
 import threading
@@ -27,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 BUILT_VIDEO_FILENAME = "remastered_download.mp4"
 VIDEO_BUILD_TMP_DIRNAME = "_video_build_tmp"
+VIDEO_ENCODING_TMP_FILENAME = "encoding.mp4"
 FALLBACK_STILL_FILENAME = "_video_still.png"
 OUTPUT_WIDTH = 1920
 OUTPUT_HEIGHT = 1080
@@ -88,6 +90,93 @@ def _video_build_tmp_dir(output_path: Path) -> Path:
 def _cleanup_tmp_dir(tmp_dir: Path) -> None:
     if tmp_dir.is_dir():
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def _ffprobe_path(ffmpeg_path: str) -> str:
+    if ffmpeg_path.endswith("ffmpeg"):
+        return ffmpeg_path[: -len("ffmpeg")] + "ffprobe"
+    return "ffprobe"
+
+
+def mp4_top_level_has_moov(path: Path) -> bool:
+    """Cheap ISO BMFF scan: true when a top-level moov box is present."""
+    try:
+        file_size = path.stat().st_size
+    except OSError:
+        return False
+    if file_size < 8:
+        return False
+    try:
+        with path.open("rb") as handle:
+            offset = 0
+            while offset + 8 <= file_size:
+                handle.seek(offset)
+                header = handle.read(8)
+                if len(header) < 8:
+                    return False
+                box_size = int.from_bytes(header[0:4], "big")
+                box_type = header[4:8]
+                if box_type == b"moov":
+                    return True
+                if box_size < 8:
+                    return False
+                if box_size == 1:
+                    extended = handle.read(8)
+                    if len(extended) < 8:
+                        return False
+                    box_size = int.from_bytes(extended, "big")
+                if box_size == 0:
+                    break
+                offset += box_size
+    except OSError:
+        return False
+    return False
+
+
+def _ffprobe_positive_duration(path: Path, *, ffmpeg_path: str) -> bool:
+    ffprobe = _ffprobe_path(ffmpeg_path)
+    proc = subprocess.run(
+        [
+            ffprobe,
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+            str(path),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if proc.returncode != 0:
+        return False
+    try:
+        return float((proc.stdout or "").strip()) > 0.0
+    except ValueError:
+        return False
+
+
+def validate_complete_mp4(path: Path, *, ffmpeg_path: str = "ffmpeg") -> None:
+    """Raise when output is missing moov or ffprobe reports non-positive duration."""
+    if not path.is_file():
+        raise RuntimeError("Video output file is missing.")
+    if not mp4_top_level_has_moov(path):
+        raise RuntimeError("Video output is incomplete (missing moov).")
+    if not _ffprobe_positive_duration(path, ffmpeg_path=ffmpeg_path):
+        raise RuntimeError("Video output duration is invalid.")
+
+
+def _cleanup_stale_encoding_tmp_files(work_dir: Path) -> None:
+    users_root = work_dir / "users"
+    if not users_root.is_dir():
+        return
+    for tmp_dir in users_root.glob(f"*/jobs/*/{VIDEO_BUILD_TMP_DIRNAME}"):
+        if not tmp_dir.is_dir():
+            continue
+        encoding = tmp_dir / VIDEO_ENCODING_TMP_FILENAME
+        if encoding.is_file():
+            encoding.unlink(missing_ok=True)
 
 
 def _job_id_from_on_demand_video_artifact(path: Path, work_dir: Path) -> str | None:
@@ -250,7 +339,7 @@ def build_still_image_video_with_audio(
 def built_video_is_current(
     job: dict[str, Any], work_dir: Path, output: Path
 ) -> bool:
-    """True when an on-disk MP4 is non-empty and newer than mastering inputs."""
+    """True when on-disk MP4 is complete, non-empty, and newer than mastering inputs."""
     if not output.is_file():
         return False
     try:
@@ -258,6 +347,8 @@ def built_video_is_current(
             return False
         video_mtime = output.stat().st_mtime
     except OSError:
+        return False
+    if not mp4_top_level_has_moov(output):
         return False
 
     mastered_raw = (job.get("mastered_path") or "").strip()
@@ -300,6 +391,7 @@ def run_video_build(
 
     output_path = built_video_path(job, work)
     tmp_dir = _video_build_tmp_dir(output_path)
+    encoding_tmp = tmp_dir / VIDEO_ENCODING_TMP_FILENAME
     _cleanup_tmp_dir(tmp_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
@@ -307,14 +399,18 @@ def run_video_build(
         still = prepare_still_image_for_job(
             job, work, tmp_dir, ffmpeg_path=ffmpeg_path
         )
-        if output_path.is_file():
-            output_path.unlink(missing_ok=True)
         build_still_image_video_with_audio(
             still,
             mastered.resolve(),
-            output_path,
+            encoding_tmp,
             ffmpeg_path=ffmpeg_path,
         )
+        validate_complete_mp4(encoding_tmp, ffmpeg_path=ffmpeg_path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(encoding_tmp, output_path)
+    except Exception:
+        encoding_tmp.unlink(missing_ok=True)
+        raise
     finally:
         _cleanup_tmp_dir(tmp_dir)
 
@@ -502,7 +598,9 @@ class VideoBuildManager:
             state = self._state_for(job_id)
             now = time.monotonic()
             phase = state.phase
-            if built_video_is_current(job, self.work_dir, output):
+            building = state.building or phase == VideoBuildPhase.BUILDING
+            on_disk_current = built_video_is_current(job, self.work_dir, output)
+            if not building and on_disk_current:
                 if phase != VideoBuildPhase.READY:
                     self._promote_ready_from_disk(job_id, state, job, output, now)
                 phase = VideoBuildPhase.READY
@@ -515,7 +613,7 @@ class VideoBuildManager:
                 "error": user_facing_optional_error(state.error),
                 "download_url": (
                     f"/media/{job_id}/video?download=1"
-                    if phase == VideoBuildPhase.READY and output.is_file()
+                    if phase == VideoBuildPhase.READY and on_disk_current
                     else None
                 ),
                 "download_filename": state.download_filename,
@@ -532,13 +630,14 @@ class VideoBuildManager:
             state = self._state_for(job_id)
             output = built_video_path(job, self.work_dir)
             now = time.monotonic()
-            if built_video_is_current(job, self.work_dir, output):
+            building = state.building or state.phase == VideoBuildPhase.BUILDING
+            if not building and built_video_is_current(job, self.work_dir, output):
                 if state.phase != VideoBuildPhase.READY:
                     self._promote_ready_from_disk(job_id, state, job, output, now)
                 elif state.expires_at is None or state.expires_at <= now:
                     state.expires_at = now + self._cache_ttl
                 return self.status_payload(job)
-            if state.building or state.phase == VideoBuildPhase.BUILDING:
+            if building:
                 return self.status_payload(job)
 
             self._unlink_built_video(job)
@@ -597,6 +696,7 @@ _video_build_manager: VideoBuildManager | None = None
 
 def init_video_build_manager(work_dir: Path) -> VideoBuildManager:
     global _video_build_manager
+    _cleanup_stale_encoding_tmp_files(work_dir)
     _video_build_manager = VideoBuildManager(work_dir)
     return _video_build_manager
 

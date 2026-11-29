@@ -29,9 +29,23 @@ from remastered.web.job_video_download import (
     init_video_build_manager,
     job_is_youtube_sourced,
     job_video_download_eligible,
+    mp4_top_level_has_moov,
     prepare_still_image_for_job,
     run_video_build,
 )
+
+
+def _partial_mp4_bytes() -> bytes:
+    ftyp = b"\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isomiso2"
+    mdat = b"\x00\x00\x00\x08mdat"
+    return ftyp + mdat
+
+
+def _minimal_moov_mp4_bytes() -> bytes:
+    ftyp = b"\x00\x00\x00\x18ftypisom\x00\x00\x00\x00isomiso2"
+    moov = b"\x00\x00\x00\x10moov\x00\x00\x00\x00"
+    mdat = b"\x00\x00\x00\x08mdat"
+    return ftyp + moov + mdat
 from remastered.web.video_download_access import reset_video_download_allowed_emails_cache
 
 
@@ -92,7 +106,7 @@ def video_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         root = work_dir or work
         out = built_video_path(job, root)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(b"fake-mp4")
+        out.write_bytes(_minimal_moov_mp4_bytes())
         return out
 
     monkeypatch.setattr(
@@ -287,7 +301,7 @@ def test_double_start_while_building(tmp_path: Path, monkeypatch: pytest.MonkeyP
         assert gate.wait(timeout=5)
         out = built_video_path(job, work_dir or work)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(b"v")
+        out.write_bytes(_minimal_moov_mp4_bytes())
         return out
 
     monkeypatch.setattr("remastered.web.job_video_download.run_video_build", slow_build)
@@ -371,7 +385,7 @@ def test_reuse_valid_mp4_after_cache_expiry(
         build_calls.append(job["id"])
         out = built_video_path(job, work_dir or work)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(b"mp4")
+        out.write_bytes(_minimal_moov_mp4_bytes())
         return out
 
     monkeypatch.setattr("remastered.web.job_video_download.run_video_build", fake_build)
@@ -390,7 +404,7 @@ def test_reuse_valid_mp4_after_cache_expiry(
         "status": "completed",
     }
     out = built_video_path(job, work)
-    out.write_bytes(b"cached-mp4")
+    out.write_bytes(_minimal_moov_mp4_bytes())
     os.utime(out, (time.time(), time.time()))
 
     with mgr._lock:
@@ -403,7 +417,7 @@ def test_reuse_valid_mp4_after_cache_expiry(
     assert payload["status"] == "ready"
     assert build_calls == []
     assert out.is_file()
-    assert out.read_bytes() == b"cached-mp4"
+    assert mp4_top_level_has_moov(out)
 
 
 def test_rebuild_when_mastered_newer_than_mp4(
@@ -417,7 +431,7 @@ def test_rebuild_when_mastered_newer_than_mp4(
         build_calls.append(job["id"])
         out = built_video_path(job, work_dir or work)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(b"fresh-mp4")
+        out.write_bytes(_minimal_moov_mp4_bytes())
         return out
 
     monkeypatch.setattr("remastered.web.job_video_download.run_video_build", fake_build)
@@ -672,6 +686,10 @@ def test_run_video_build_uses_ffmpeg_still_pipeline(
         "remastered.web.job_video_download.build_still_image_video_with_audio",
         fake_build,
     )
+    monkeypatch.setattr(
+        "remastered.web.job_video_download.validate_complete_mp4",
+        lambda path, **_: None,
+    )
 
     out = run_video_build(job, work_dir=work)
     assert out.is_file()
@@ -820,3 +838,175 @@ def test_ffprobe_real_build_matches_spec(tmp_path: Path) -> None:
     assert int(audio_s["sample_rate"]) == 48000
     assert int(audio_s["channels"]) == 2
     assert abs(duration - 2.5) <= 0.5
+
+
+def test_partial_mp4_on_disk_not_current(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    ws = job_workspace_dir(work, "u", "partial")
+    ws.mkdir(parents=True)
+    mastered = ws / "master.wav"
+    mastered.write_bytes(b"wav")
+    mastered_ts = time.time()
+    os.utime(mastered, (mastered_ts - 120, mastered_ts - 120))
+    out = ws / BUILT_VIDEO_FILENAME
+    out.write_bytes(_partial_mp4_bytes())
+    os.utime(out, (time.time(), time.time()))
+    job = {
+        "id": "partial",
+        "user_id": "u",
+        "youtube_url": "https://youtu.be/abc12345678",
+        "mastered_path": str(mastered),
+        "status": "completed",
+    }
+    assert not mp4_top_level_has_moov(out)
+    assert not built_video_is_current(job, work, out)
+    mgr = VideoBuildManager(work)
+    payload = mgr.status_payload(job)
+    assert payload["status"] != "ready"
+    assert payload["download_url"] is None
+
+
+def test_media_endpoint_rejects_partial_mp4(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    work = tmp_path / "work"
+    refs = tmp_path / "refs"
+    work.mkdir()
+    refs.mkdir()
+    (refs / "ref.wav").write_bytes(b"test-audio")
+    monkeypatch.setenv("REMASTERED_WORK_DIR", str(work))
+    monkeypatch.setenv("REMASTERED_WEB_REFERENCES_DIR", str(refs))
+    monkeypatch.setenv("REMASTERED_WEB_JOB_CREATE_MIN_INTERVAL_SECONDS", "0")
+    monkeypatch.setenv("REMASTERED_MAIL_MODE", "log")
+    monkeypatch.setenv(
+        "REMASTERED_JWT_SECRET",
+        "test-jwt-secret-key-at-least-32-bytes!!",
+    )
+    _allow_test_emails(monkeypatch, "partial@example.com")
+    from tests.worker_patches import install_fake_worker_pipeline
+
+    install_fake_worker_pipeline(monkeypatch, reference_path=refs / "ref.wav")
+    monkeypatch.setattr(
+        "remastered.web.limits.inspect_youtube_source",
+        lambda url: {"duration": 60, "filesize": 1000, "title": "T"},
+    )
+
+    with TestClient(fastapi_application) as client:
+        _signup(client, caplog, email="partial@example.com")
+        job_id = _create_completed_youtube_job(client, "ppppppppppp")
+        store = JobStore(work / "remastered_jobs.db")
+        job = store.get_job(job_id)
+        assert job
+        partial = built_video_path(job, work)
+        partial.write_bytes(_partial_mp4_bytes())
+        mgr = init_video_build_manager(work)
+        with mgr._lock:
+            state = mgr._state_for(job_id)
+            state.phase = VideoBuildPhase.READY
+            state.output_path = partial
+        media = client.get(f"/media/{job_id}/video?download=1")
+        assert media.status_code == 404
+
+
+def test_status_stays_building_with_partial_on_disk(tmp_path: Path) -> None:
+    work = tmp_path / "work"
+    mgr = VideoBuildManager(work)
+    ws = job_workspace_dir(work, "u", "build-partial")
+    ws.mkdir(parents=True)
+    mastered = ws / "master.wav"
+    mastered.write_bytes(b"x")
+    out = ws / BUILT_VIDEO_FILENAME
+    out.write_bytes(_partial_mp4_bytes())
+    job = {
+        "id": "build-partial",
+        "user_id": "u",
+        "youtube_url": "https://youtu.be/abc12345678",
+        "mastered_path": str(mastered),
+        "status": "completed",
+    }
+    with mgr._lock:
+        state = mgr._state_for("build-partial")
+        state.phase = VideoBuildPhase.BUILDING
+        state.building = True
+    payload = mgr.status_payload(job)
+    assert payload["status"] == "building"
+    assert payload["download_url"] is None
+
+
+def test_run_video_build_atomic_replace_no_early_final(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = tmp_path / "work"
+    ws = job_workspace_dir(work, "u", "atomic")
+    ws.mkdir(parents=True)
+    mastered = ws / "master.wav"
+    mastered.write_bytes(b"wav")
+    thumb = ws / "thumb.jpg"
+    thumb.write_bytes(b"j")
+    job = {
+        "id": "atomic",
+        "user_id": "u",
+        "youtube_url": "https://youtu.be/abc12345678",
+        "mastered_path": str(mastered),
+        "status": "completed",
+    }
+    final = built_video_path(job, work)
+    seen: dict[str, bool] = {"final_existed": False}
+
+    def fake_mux(still, audio, output, ffmpeg_path="ffmpeg"):
+        assert not final.is_file()
+        output.write_bytes(_minimal_moov_mp4_bytes())
+        seen["final_existed"] = final.is_file()
+        return output
+
+    monkeypatch.setattr(
+        "remastered.web.job_video_download.resolve_job_thumbnail_path",
+        lambda j, wd: thumb,
+    )
+    monkeypatch.setattr(
+        "remastered.web.job_video_download.build_still_image_video_with_audio",
+        fake_mux,
+    )
+    monkeypatch.setattr(
+        "remastered.web.job_video_download.validate_complete_mp4",
+        lambda path, **_: None,
+    )
+
+    run_video_build(job, work_dir=work)
+    assert not seen["final_existed"]
+    assert final.is_file()
+    assert mp4_top_level_has_moov(final)
+
+
+def test_failed_build_removes_incomplete_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work = tmp_path / "work"
+    mgr = VideoBuildManager(work)
+    ws = job_workspace_dir(work, "u", "fail-job")
+    ws.mkdir(parents=True)
+    mastered = ws / "master.wav"
+    mastered.write_bytes(b"wav")
+    job = {
+        "id": "fail-job",
+        "user_id": "u",
+        "youtube_url": "https://youtu.be/abc12345678",
+        "mastered_path": str(mastered),
+        "status": "completed",
+    }
+
+    def boom(job_arg, *, work_dir=None, settings=None):
+        out = built_video_path(job_arg, work_dir or work)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(_partial_mp4_bytes())
+        raise RuntimeError("encode failed")
+
+    monkeypatch.setattr("remastered.web.job_video_download.run_video_build", boom)
+
+    mgr.start_build(job)
+    wait_until(
+        lambda: mgr.status_payload(job)["status"] == "failed",
+        failure_message="build did not fail",
+    )
+    out = built_video_path(job, work)
+    assert not out.is_file()

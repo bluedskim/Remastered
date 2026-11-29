@@ -39,6 +39,7 @@ from remastered.web.job_video_download import (
     get_video_build_manager,
     init_video_build_manager,
     job_video_download_eligible,
+    mp4_top_level_has_moov,
 )
 from remastered.web.retention_exempt import retention_exempt_for_identity
 from remastered.web.video_download_access import video_download_allowed_for_identity
@@ -1394,7 +1395,7 @@ async def media_file(
 
         def _resolve_video() -> Path:
             path = built_video_path(job, work_dir)
-            if not path.is_file():
+            if not path.is_file() or not mp4_top_level_has_moov(path):
                 raise HTTPException(
                     status_code=404,
                     detail="Video is not ready. Start a download from the job page.",
