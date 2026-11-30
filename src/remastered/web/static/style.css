@@ -111,15 +111,70 @@ a:hover {
   max-width: 100%;
 }
 
+.site-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding-top: 0.35rem;
+}
+
+.locale-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.locale-choice,
+.locale-current,
+.locale-sep {
+  font: inherit;
+  color: var(--muted);
+}
+
+.locale-choice {
+  background: none;
+  border: none;
+  padding: 0.15rem 0.2rem;
+  margin: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.locale-choice:hover {
+  color: var(--text);
+}
+
+.locale-current {
+  font-weight: 600;
+  color: var(--text);
+  padding: 0.15rem 0.2rem;
+}
+
+.locale-sep {
+  opacity: 0.55;
+  user-select: none;
+}
+
 .site-auth {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem 0.65rem;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   max-width: 100%;
-  padding-top: 0.35rem;
 }
 
 .auth-link {
@@ -305,11 +360,20 @@ a:hover {
     display: none;
   }
 
-  .site-auth {
+  .site-header-actions {
     flex: 1 1 100%;
     width: 100%;
     max-width: 100%;
     padding-top: 0;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .site-auth {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 100%;
+    justify-content: flex-end;
   }
 
   .auth-email {

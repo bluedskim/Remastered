@@ -53,3 +53,6 @@ include = ["src/remastered", "tests", "README.md", "pyproject.toml"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+markers = [
+    "locale: locale/i18n tests (opts out of English pinning)",
+]

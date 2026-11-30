@@ -14,7 +14,6 @@ from fastapi.responses import (
     Response,
 )
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
@@ -91,6 +90,9 @@ from remastered.web.reference_youtube import (
 from remastered.web.cleanup import remove_job_record_and_media
 from remastered.web.resilience import MediaStreamLimitMiddleware, mount_health_router
 from remastered.web.static_assets import init_static_hashes, static_path_url, static_url
+from remastered.web.locale_middleware import LocaleMiddleware
+from remastered.web.locale_routes import register_locale_routes
+from remastered.web.locale_templates import LocalizedJinja2Templates
 from remastered.web.static_cache import StaticAndHtmlCacheMiddleware
 from remastered.web.settings import WebSettings
 from remastered.web.worker import JobWorker, build_worker
@@ -117,7 +119,7 @@ from remastered.youtube_url import normalize_youtube_url
 PACKAGE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = PACKAGE_DIR / "static"
 init_static_hashes(STATIC_DIR)
-templates = Jinja2Templates(directory=str(PACKAGE_DIR / "templates"))
+templates = LocalizedJinja2Templates(directory=str(PACKAGE_DIR / "templates"))
 templates.env.globals["job_display_title"] = job_display_title
 templates.env.globals["static_url"] = static_url
 templates.env.globals["site_description"] = SITE_DESCRIPTION
@@ -215,6 +217,7 @@ fastapi_application.add_middleware(
     max_streams=ws_init.max_concurrent_media_streams,
 )
 fastapi_application.add_middleware(StaticAndHtmlCacheMiddleware)
+fastapi_application.add_middleware(LocaleMiddleware)
 
 
 @fastapi_application.get("/health")
@@ -691,6 +694,7 @@ def _render_job_list_items_html(jobs: list[dict]) -> str:
 
 
 register_auth_routes(fastapi_application, templates, PRIVACY_NOTICE)
+register_locale_routes(fastapi_application)
 
 
 @fastapi_application.get("/", response_class=HTMLResponse)
