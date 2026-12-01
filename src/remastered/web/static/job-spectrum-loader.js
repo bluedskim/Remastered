@@ -3,8 +3,11 @@
 
   var RETRY_MS = 2000;
   var TIMEOUT_MS = 120000;
-  var FAILURE_MESSAGE =
-    "The spectrum comparison could not be loaded. Refresh the page or try again in a few minutes.";
+  function failureMessage() {
+    return typeof window.t === "function"
+      ? window.t("spectrum.load_failed")
+      : "The spectrum comparison could not be loaded. Refresh the page or try again in a few minutes.";
+  }
 
   var inflight = new WeakMap();
 
@@ -24,7 +27,12 @@
     inflight.set(panel, true);
 
     var loadingEl = panel.querySelector("[data-spectrum-loading-message]");
-    if (loadingEl) loadingEl.textContent = "Preparing spectrum comparison…";
+    if (loadingEl) {
+      loadingEl.textContent =
+        typeof window.t === "function"
+          ? window.t("spectrum.loading")
+          : "Preparing spectrum comparison…";
+    }
 
     window
       .fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } })
@@ -32,7 +40,7 @@
         inflight.delete(panel);
         if (resp.status === 404) {
           if (Date.now() - startedAt >= TIMEOUT_MS) {
-            if (loadingEl) loadingEl.textContent = FAILURE_MESSAGE;
+            if (loadingEl) loadingEl.textContent = failureMessage();
             panel.removeAttribute("data-spectrum-fetch");
             return;
           }
@@ -42,7 +50,7 @@
           return;
         }
         if (!resp.ok) {
-          if (loadingEl) loadingEl.textContent = FAILURE_MESSAGE;
+          if (loadingEl) loadingEl.textContent = failureMessage();
           panel.removeAttribute("data-spectrum-fetch");
           return;
         }
@@ -58,7 +66,7 @@
       .catch(function () {
         inflight.delete(panel);
         if (Date.now() - startedAt >= TIMEOUT_MS) {
-          if (loadingEl) loadingEl.textContent = FAILURE_MESSAGE;
+          if (loadingEl) loadingEl.textContent = failureMessage();
           panel.removeAttribute("data-spectrum-fetch");
           return;
         }

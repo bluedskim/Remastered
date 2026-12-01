@@ -1,18 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from jinja2 import Environment, FileSystemLoader, select_autoescape
-
-from remastered.web.app import PACKAGE_DIR
 from remastered.web.job_ui import enrich_job_ui
-
-
-@pytest.fixture
-def jinja_env() -> Environment:
-    return Environment(
-        loader=FileSystemLoader(str(PACKAGE_DIR / "templates")),
-        autoescape=select_autoescape(["html", "xml"]),
-    )
 
 
 def _job_with_defaults(**overrides: object) -> dict:
@@ -30,9 +19,9 @@ def _job_with_defaults(**overrides: object) -> dict:
     return enrich_job_ui(base)
 
 
-def test_job_reference_renders_option_bullet_list(jinja_env: Environment) -> None:
+def test_job_reference_renders_option_bullet_list(i18n_jinja_env) -> None:
     job = _job_with_defaults()
-    html = jinja_env.get_template("partials/job_reference.html").render(job=job)
+    html = i18n_jinja_env.get_template("partials/job_reference.html").render(job=job)
     assert '<ul class="job-reference-options' in html
     assert html.count('<li class="job-reference-option">') == 3
     assert 'class="job-reference-option-name">Stereo width:</span>' in html
@@ -47,13 +36,13 @@ def test_job_reference_renders_option_bullet_list(jinja_env: Environment) -> Non
     assert "On (keep source air above reference cutoff, default)" in html
 
 
-def test_job_reference_non_default_option_values(jinja_env: Environment) -> None:
+def test_job_reference_non_default_option_values(i18n_jinja_env) -> None:
     job = _job_with_defaults(
         stereo_width_mode="preserve",
         final_tp_protection=False,
         keep_source_treble_above_reference_cutoff=False,
     )
-    html = jinja_env.get_template("partials/job_reference.html").render(job=job)
+    html = i18n_jinja_env.get_template("partials/job_reference.html").render(job=job)
     assert "Preserve original width" in html
     assert "Off (legacy matchered level)" in html
     assert "Off (match reference treble fully)" in html

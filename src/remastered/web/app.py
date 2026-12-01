@@ -61,6 +61,16 @@ from remastered.web.media import (
 )
 from remastered.web.job_queue import job_status_display
 from remastered.web.notices import rights_notice_lines, rights_notice_short
+from remastered.web.locale_ui import (
+    localized_remaster_volume_line,
+    localized_retention_message,
+    localized_rights_notice_lines,
+    localized_rights_notice_short,
+    localize_enriched_job,
+    prepare_localized_job_logs,
+    t_from_request,
+    translator_from_request,
+)
 from remastered.web.job_reference_snapshot import (
     is_job_upload_reference_snapshot,
     snapshot_upload_reference_for_job,
@@ -90,6 +100,7 @@ from remastered.web.reference_youtube import (
 from remastered.web.cleanup import remove_job_record_and_media
 from remastered.web.resilience import MediaStreamLimitMiddleware, mount_health_router
 from remastered.web.static_assets import init_static_hashes, static_path_url, static_url
+from remastered.web.locale import DEFAULT_LOCALE, Translator
 from remastered.web.locale_middleware import LocaleMiddleware
 from remastered.web.locale_routes import register_locale_routes
 from remastered.web.locale_templates import LocalizedJinja2Templates
@@ -120,6 +131,10 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = PACKAGE_DIR / "static"
 init_static_hashes(STATIC_DIR)
 templates = LocalizedJinja2Templates(directory=str(PACKAGE_DIR / "templates"))
+_default_translator = Translator(DEFAULT_LOCALE)
+templates.env.globals["t"] = _default_translator.t
+templates.env.globals["locale"] = DEFAULT_LOCALE
+templates.env.globals["locale_messages_json"] = "{}"
 templates.env.globals["job_display_title"] = job_display_title
 templates.env.globals["static_url"] = static_url
 templates.env.globals["site_description"] = SITE_DESCRIPTION
@@ -414,6 +429,7 @@ def _job_media_context(
     identity: RequestIdentity | None = None,
     store: JobStore | None = None,
     spectrum_resolve: bool = True,
+    t=None,
 ) -> dict[str, bool | str | None]:
     ws = _web_settings()
     retention_exempt = (
@@ -442,11 +458,22 @@ def _job_media_context(
     ):
         video_download_show = True
         video_download_filename = video_remastered_download_filename(job)
-    unavailable_message = (
-        media_unavailable_message(job, retention_days=ws.job_retention_days)
-        if expired
-        else RETENTION_MESSAGE
-    )
+    if expired:
+        unavailable_message = media_unavailable_message(
+            job, retention_days=ws.job_retention_days
+        )
+        if t is not None:
+            unavailable_message = localized_retention_message(
+                job, retention_days=ws.job_retention_days, t=t
+            )
+    else:
+        unavailable_message = (
+            localized_retention_message(
+                job, retention_days=ws.job_retention_days, t=t
+            )
+            if t is not None
+            else RETENTION_MESSAGE
+        )
 
     remaster_volume_of_original_line: str | None = None
     remaster_volume_percent: int | None = None
@@ -461,6 +488,10 @@ def _job_media_context(
                 ffmpeg_path=settings.ffmpeg_path,
             )
         )
+        if t is not None:
+            remaster_volume_of_original_line = localized_remaster_volume_line(
+                remaster_volume_percent, t
+            )
 
     spectrum_comparison: dict | None = None
     if audio_ok and mastered_ok and job.get("status") == "completed":
@@ -491,8 +522,14 @@ def _job_media_context(
         "mastered_download_filename": mastered_download_filename,
         "video_download_show": video_download_show,
         "video_download_filename": video_download_filename,
-        "rights_notice_short": rights_notice_short(
-            ws.job_retention_days, retention_exempt=retention_exempt
+        "rights_notice_short": (
+            localized_rights_notice_short(
+                ws.job_retention_days, retention_exempt=retention_exempt, t=t
+            )
+            if t is not None
+            else rights_notice_short(
+                ws.job_retention_days, retention_exempt=retention_exempt
+            )
         ),
         "remaster_volume_of_original_line": remaster_volume_of_original_line,
         "remaster_volume_percent": remaster_volume_percent,
@@ -506,12 +543,14 @@ def _job_page_media_feedback_context(
     identity: RequestIdentity,
     store: JobStore,
     spectrum_resolve: bool = True,
+    t=None,
 ) -> dict:
     media_ctx = _job_media_context(
         job,
         identity=identity,
         store=store,
         spectrum_resolve=spectrum_resolve,
+        t=t,
     )
     feedback_ctx = job_feedback_template_context(
         job,
@@ -616,9 +655,12 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
 
 
-def _enrich_job(job: dict, store: JobStore) -> dict:
+def _enrich_job(job: dict, store: JobStore, *, t=None) -> dict:
     data = enrich_job_ui(job, store=store)
-    data["status_display"] = job_status_display(job, store)
+    if t is not None:
+        localize_enriched_job(data, job=job, store=store, t=t)
+    else:
+        data["status_display"] = job_status_display(job, store)
     return data
 
 
@@ -663,12 +705,13 @@ def _dashboard_context(
     store: JobStore,
 ) -> dict:
     ws = _web_settings()
+    t = t_from_request(request)
     jobs_raw, jobs_has_more = store.list_jobs_for_access_page(
         account_id=identity.account_id,
         anon_id=identity.anon_id,
         limit=JOBS_LIST_PAGE_SIZE,
     )
-    jobs = [_enrich_job(j, store) for j in jobs_raw]
+    jobs = [_enrich_job(j, store, t=t) for j in jobs_raw]
     enrich_jobs_list_feedback(jobs, identity=identity, store=store)
     jobs_next_cursor = None
     if jobs_has_more and jobs_raw:
@@ -685,15 +728,19 @@ def _dashboard_context(
         "user_references": user_refs,
         "reference_options": build_reference_options(shared_refs, user_refs),
         "reference_prefs": _reference_prefs_for_identity(identity, store, ws),
-        "stage_labels": STAGE_LABELS,
-        "privacy_notice": PRIVACY_NOTICE,
-        "rights_notice_lines": rights_notice_lines(
+        "stage_labels": {
+            "download": t("progress.stage.download"),
+            "master": t("progress.stage.mastering"),
+        },
+        "rights_notice_lines": localized_rights_notice_lines(
             ws.job_retention_days,
             retention_exempt=retention_exempt_for_identity(identity, store),
+            t=t,
         ),
-        "rights_notice_short": rights_notice_short(
+        "rights_notice_short": localized_rights_notice_short(
             ws.job_retention_days,
             retention_exempt=retention_exempt_for_identity(identity, store),
+            t=t,
         ),
         "home_demo_samples": resolve_home_demo_samples(),
         "limits": ws,
@@ -702,10 +749,18 @@ def _dashboard_context(
     }
 
 
-def _render_job_list_items_html(jobs: list[dict]) -> str:
+def _render_job_list_items_html(jobs: list[dict], *, t=None, locale: str = "en") -> str:
+    from remastered.web.locale import DEFAULT_LOCALE, Translator
+
+    if t is None:
+        tr = Translator(DEFAULT_LOCALE)
+        t = tr.t
+        locale = tr.locale
     return templates.get_template("partials/job_list_items.html").render(
         jobs=jobs,
         job_display_title=job_display_title,
+        t=t,
+        locale=locale,
     )
 
 
@@ -739,6 +794,7 @@ def dashboard_redirect() -> RedirectResponse:
 
 @fastapi_application.get("/api/jobs/list")
 async def jobs_list_page_api(
+    request: Request,
     identity: RequestIdentity = Depends(require_identity),
     store: JobStore = Depends(get_store),
     before_created_at: str | None = None,
@@ -760,15 +816,18 @@ async def jobs_list_page_api(
         )
 
     jobs_raw, has_more = await run_in_threadpool(_fetch)
-    enriched = [_enrich_job(j, store) for j in jobs_raw]
+    t = t_from_request(request)
+    enriched = [_enrich_job(j, store, t=t) for j in jobs_raw]
     enrich_jobs_list_feedback(enriched, identity=identity, store=store)
     next_cursor = None
     if has_more and jobs_raw:
         last = jobs_raw[-1]
         next_cursor = {"created_at": last["created_at"], "id": last["id"]}
 
+    tr = translator_from_request(request)
+
     def _render() -> str:
-        return _render_job_list_items_html(enriched)
+        return _render_job_list_items_html(enriched, t=tr.t, locale=tr.locale)
 
     html = await run_in_threadpool(_render)
     return JSONResponse(
@@ -1287,15 +1346,21 @@ def job_detail(
     )
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
-    logs = prepare_job_logs(store.get_logs(job_id))
-    page_ctx = _job_page_media_feedback_context(job, identity=identity, store=store)
+    t = t_from_request(request)
+    logs = prepare_localized_job_logs(prepare_job_logs(store.get_logs(job_id)), t)
+    page_ctx = _job_page_media_feedback_context(
+        job, identity=identity, store=store, t=t
+    )
     return templates.TemplateResponse(
         request,
         "job_detail.html",
         {
-            "job": _enrich_job(job, store),
+            "job": _enrich_job(job, store, t=t),
             "logs": logs,
-            "stage_labels": STAGE_LABELS,
+            "stage_labels": {
+                "download": t("progress.stage.download"),
+                "master": t("progress.stage.mastering"),
+            },
             "stages": WEB_STAGES,
             **_auth_template_context(identity),
             **page_ctx,
@@ -1318,17 +1383,22 @@ def job_panel(
     )
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
-    logs = prepare_job_logs(store.get_logs(job_id))
+    t = t_from_request(request)
+    logs = prepare_localized_job_logs(prepare_job_logs(store.get_logs(job_id)), t)
     page_ctx = _job_page_media_feedback_context(
         job,
         identity=identity,
         store=store,
         spectrum_resolve=False,
+        t=t,
     )
     ctx = {
-        "job": _enrich_job(job, store),
+        "job": _enrich_job(job, store, t=t),
         "logs": logs,
-        "stage_labels": STAGE_LABELS,
+        "stage_labels": {
+            "download": t("progress.stage.download"),
+            "master": t("progress.stage.mastering"),
+        },
         "stages": WEB_STAGES,
         **page_ctx,
         **_auth_template_context(identity),
@@ -1359,11 +1429,13 @@ def job_spectrum_panel(
     )
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
+    t = t_from_request(request)
     page_ctx = _job_page_media_feedback_context(
         job,
         identity=identity,
         store=store,
         spectrum_resolve=True,
+        t=t,
     )
     if job.get("status") != "completed" or not page_ctx.get("ab_compare_ok"):
         raise HTTPException(status_code=404, detail="Spectrum not available.")
@@ -1373,7 +1445,7 @@ def job_spectrum_panel(
         request,
         "partials/job_spectrum.html",
         {
-            "job": _enrich_job(job, store),
+            "job": _enrich_job(job, store, t=t),
             **page_ctx,
         },
     )

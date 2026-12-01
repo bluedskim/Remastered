@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from remastered.web.app import fastapi_application
+
 from remastered.web.locale import (
     LOCALE_COOKIE,
     Translator,
@@ -13,6 +16,28 @@ from remastered.web.locale import (
     parse_accept_language,
     resolve_locale,
     _load_catalog,
+)
+
+_LOCALES_DIR = Path(__file__).resolve().parents[1] / "src" / "remastered" / "web" / "locales"
+
+ALLOWED_ENGLISH_IN_KO_HTML = re.compile(
+    r"\b(?:"
+    r"Remastered|EN|YouTube|URL|MB|MIT|GPLv3|matchering|yt-dlp|ffmpeg|libsndfile|"
+    r"Click|FastAPI|Uvicorn|Jinja2|HTMX|Hz|kHz|dB|LUFS|BASS|Mid|Treble|Air|"
+    r"http|https|Preset|CLI|ASGI|"
+    r"you@example\.com|000000|"
+    r"true|false"
+    r")\b",
+    re.I,
+)
+
+STRAY_UI_ENGLISH = re.compile(
+    r"\b(?:"
+    r"Log in|Sign up|Log out|My jobs|Start job|Download remastered|"
+    r"Match loudness|Preparing spectrum|Could not|Try again|Show more|"
+    r"Reference track|New job|Preview|Listening|Original|Remastered|"
+    r"Privacy|Open source|Contact|Delete job|Permanently delete"
+    r")\b"
 )
 
 pytestmark = pytest.mark.locale
@@ -35,6 +60,12 @@ def test_catalog_key_parity() -> None:
     en_keys = catalog_flat_keys(_load_catalog("en"))
     ko_keys = catalog_flat_keys(_load_catalog("ko"))
     assert en_keys == ko_keys
+
+
+def test_en_ko_json_keys_match_files() -> None:
+    en = json.loads((_LOCALES_DIR / "en.json").read_text(encoding="utf-8"))
+    ko = json.loads((_LOCALES_DIR / "ko.json").read_text(encoding="utf-8"))
+    assert set(en) == set(ko)
 
 
 @pytest.mark.parametrize(
@@ -148,6 +179,43 @@ def test_locale_messages_embedded_for_js(locale_client: TestClient) -> None:
     assert "window.t = function" in html
     assert "로그인" in html
     assert "locale-messages" in html
+
+
+def _assert_minimal_english_leaks(html: str) -> None:
+    text = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
+    text = re.sub(r"<style[\s\S]*?</style>", " ", text, flags=re.I)
+    for match in STRAY_UI_ENGLISH.finditer(text):
+        start = max(0, match.start() - 40)
+        end = min(len(text), match.end() + 40)
+        snippet = text[start:end]
+        if ALLOWED_ENGLISH_IN_KO_HTML.search(snippet):
+            continue
+        raise AssertionError(f"Unexpected English UI fragment: {match.group(0)!r}")
+
+
+def test_ko_home_minimal_english(locale_client: TestClient) -> None:
+    locale_client.cookies.set(LOCALE_COOKIE, "ko")
+    html = locale_client.get("/", headers={"Accept-Language": "en"}).text
+    assert '<html lang="ko">' in html
+    assert "내 작업" in html
+    _assert_minimal_english_leaks(html)
+
+
+def test_ko_privacy_page_minimal_english(locale_client: TestClient) -> None:
+    locale_client.cookies.set(LOCALE_COOKIE, "ko")
+    html = locale_client.get("/privacy").text
+    assert "개인정보" in html
+    assert "홈으로" in html
+    _assert_minimal_english_leaks(html)
+
+
+def test_en_home_unchanged(locale_client: TestClient) -> None:
+    locale_client.cookies.set(LOCALE_COOKIE, "en")
+    html = locale_client.get("/").text
+    assert '<html lang="en">' in html
+    assert "My jobs" in html
+    assert "Start job" in html
+    assert "로그인" not in html
 
 
 def test_invalid_locale_cookie_ignored(locale_client: TestClient) -> None:

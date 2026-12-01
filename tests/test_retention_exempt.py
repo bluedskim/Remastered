@@ -240,8 +240,13 @@ def _signup(client: TestClient, caplog: pytest.LogCaptureFixture, email: str) ->
 def test_home_shows_kept_until_delete_for_exempt_account(
     web_client: TestClient, caplog: pytest.LogCaptureFixture
 ) -> None:
+    import re
+
     _signup(web_client, caplog, "bluedskim@gmail.com")
     resp = web_client.get("/")
     assert resp.status_code == 200
-    assert "kept until you delete" in resp.text.lower()
-    assert "deleted automatically after" not in resp.text.lower()
+    visible = re.sub(
+        r"<script[\s\S]*?</script>", " ", resp.text, flags=re.I
+    )
+    assert "kept until you delete" in visible.lower()
+    assert "deleted automatically after" not in visible.lower()

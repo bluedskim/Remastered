@@ -2,7 +2,7 @@
 <li class="job-list-item">
   <div class="job-card-shell">
     <div class="job-card-thumb-column">
-      <a class="job-card-thumb-link" href="/jobs/{{ job.id }}" aria-label="Open job">
+      <a class="job-card-thumb-link" href="/jobs/{{ job.id }}" aria-label="{{ t('aria.open_job') }}">
         <span class="yt-thumb-slot job-card-thumb-slot" data-yt-thumb-slot>
           <span class="job-card-thumb job-card-thumb--placeholder yt-thumb-placeholder" aria-hidden="true"><span class="job-card-thumb-icon">◆</span></span>
           {% if job.job_list_thumbnail %}
@@ -23,9 +23,9 @@
         type="button"
         class="btn btn-ghost btn-sm job-delete-btn"
         data-job-delete="{{ job.id }}"
-        aria-label="Delete job"
-        title="Delete job"
-      >Delete</button>
+        aria-label="{{ t('aria.delete_job') }}"
+        title="{{ t('aria.delete_job') }}"
+      >{{ t('job.delete.short') }}</button>
     </div>
     <div class="job-card-block">
       <div class="job-card">

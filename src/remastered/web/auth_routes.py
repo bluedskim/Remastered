@@ -15,6 +15,7 @@ from remastered.web.auth_redirect import (
     signup_url,
 )
 from remastered.web.identity import client_ip, resolve_identity
+from remastered.web.locale_ui import t_from_request, translate_auth_message
 from remastered.web.settings import WebSettings
 from remastered.web.signup_source import (
     clear_signup_source_tracking,
@@ -93,13 +94,14 @@ def register_auth_routes(
             user = auth.login(login_id, password, identity.anon_id)
         except AuthError as exc:
             next_path = safe_next_path(next)
+            t = t_from_request(request)
             return templates.TemplateResponse(
                 request,
                 "login.html",
                 {
                     "privacy_notice": privacy_notice,
                     "auth_user": None,
-                    "error": exc.message,
+                    "error": translate_auth_message(exc.message, t),
                     "login_id": login_id,
                     "next": next_path,
                     "signup_href": signup_url(next_path),
@@ -168,13 +170,14 @@ def register_auth_routes(
             request, signup_source
         )
         if password != password_confirm:
+            t = t_from_request(request)
             return templates.TemplateResponse(
                 request,
                 "signup.html",
                 {
                     "privacy_notice": privacy_notice,
                     "auth_user": None,
-                    "error": "Passwords do not match.",
+                    "error": t("auth.error.password_mismatch"),
                     "login_id": login_id,
                     "resend_cooldown_seconds": auth_settings.verification_resend_cooldown_seconds,
                     "next": next_path,
@@ -191,13 +194,14 @@ def register_auth_routes(
                 signup_source=resolved_signup_source,
             )
         except AuthError as exc:
+            t = t_from_request(request)
             return templates.TemplateResponse(
                 request,
                 "signup.html",
                 {
                     "privacy_notice": privacy_notice,
                     "auth_user": None,
-                    "error": exc.message,
+                    "error": translate_auth_message(exc.message, t),
                     "login_id": login_id,
                     "resend_cooldown_seconds": auth_settings.verification_resend_cooldown_seconds,
                     "next": next_path,
@@ -206,13 +210,14 @@ def register_auth_routes(
                 status_code=exc.status_code,
             )
         except ValueError as exc:
+            t = t_from_request(request)
             return templates.TemplateResponse(
                 request,
                 "signup.html",
                 {
                     "privacy_notice": privacy_notice,
                     "auth_user": None,
-                    "error": str(exc),
+                    "error": translate_auth_message(str(exc), t),
                     "login_id": login_id,
                     "resend_cooldown_seconds": auth_settings.verification_resend_cooldown_seconds,
                     "next": next_path,

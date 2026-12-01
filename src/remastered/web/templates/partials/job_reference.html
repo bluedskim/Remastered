@@ -1,5 +1,5 @@
-<div class="job-reference" aria-label="Reference track">
-  <span class="job-reference-key">Reference</span>
+<div class="job-reference" aria-label="{{ t('aria.reference_track') }}">
+  <span class="job-reference-key">{{ t('job.reference.label') }}</span>
   {% if job.reference_kind == "youtube" and job.reference_url %}
   <div class="job-reference-youtube">
     <span class="yt-thumb-slot ref-yt-thumb-slot" data-yt-thumb-slot>
@@ -31,15 +31,15 @@
   {% endif %}
   <ul class="job-reference-options small">
     <li class="job-reference-option">
-      <span class="job-reference-option-name">Stereo width:</span>
+      <span class="job-reference-option-name">{{ t('job.reference.stereo_width') }}</span>
       <span class="job-reference-option-value">{{ job.stereo_width_label }}</span>
     </li>
     <li class="job-reference-option">
-      <span class="job-reference-option-name">True-peak safety:</span>
+      <span class="job-reference-option-name">{{ t('job.reference.tp_safety') }}</span>
       <span class="job-reference-option-value">{{ job.final_tp_protection_label }}</span>
     </li>
     <li class="job-reference-option">
-      <span class="job-reference-option-name">Source treble above reference cutoff:</span>
+      <span class="job-reference-option-name">{{ t('job.reference.treble_hold') }}</span>
       <span class="job-reference-option-value">{{ job.keep_source_treble_label }}</span>
     </li>
   </ul>

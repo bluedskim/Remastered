@@ -1,4 +1,4 @@
-<ol class="progress-stepper" aria-label="Job progress">
+<ol class="progress-stepper" aria-label="{{ t('aria.job_progress') }}">
   {% for step in job.progress_steps %}
   <li class="progress-step progress-step--{{ step.state }}">
     <span class="progress-step-label">{{ step.label }}</span>

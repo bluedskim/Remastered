@@ -45,8 +45,8 @@
   <noscript>
     <div class="noscript-fallback wrap">
       {% block noscript %}
-      <h1>Remastered</h1>
-      <p>{{ site_description }}</p>
+      <h1>{{ t('home.hero.title') }}</h1>
+      <p>{{ t('home.hero.lead') }}</p>
       {% endblock %}
     </div>
   </noscript>
@@ -57,11 +57,11 @@
         <span class="brand-mark" aria-hidden="true">◆</span>
         <span class="brand-text">
           <span class="brand-name">Remastered</span>
-          <span class="brand-tagline">Loud, clear remasters from YouTube links</span>
+          <span class="brand-tagline">{{ t('brand.tagline') }}</span>
         </span>
       </a>
-      <nav class="site-header-actions" aria-label="Site navigation">
-        <form class="locale-switch" method="post" action="/locale" aria-label="Language">
+      <nav class="site-header-actions" aria-label="{{ t('aria.site_nav') }}">
+        <form class="locale-switch" method="post" action="/locale" aria-label="{{ t('aria.language') }}">
           <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" />
           {% if locale == 'en' %}
           <span class="locale-current" aria-current="true">EN</span>
@@ -75,7 +75,7 @@
           <button type="submit" name="locale" value="ko" class="locale-choice">한국어</button>
           {% endif %}
         </form>
-        <div class="site-auth" aria-label="Account">
+        <div class="site-auth" aria-label="{{ t('aria.account') }}">
           {% if auth_user %}
           <span class="auth-email" title="{{ auth_user.email_full }}">{{ auth_user.email_display }}</span>
           <form class="auth-logout-form" method="post" action="/logout">
@@ -94,13 +94,13 @@
     <footer class="site-footer small muted">
       <p>
         {% if retention_exempt | default(false) %}
-        Files are kept until you delete them.
+        {{ t('footer.retention_kept') }}
         {% else %}
-        Files are deleted automatically after {{ privacy_retention_days | default(14) }} days.
+        {{ t('footer.retention_days', days=privacy_retention_days | default(14)) }}
         {% endif %}
-        <a href="/privacy">Privacy</a>
-        · <a href="/opensource">Open source</a>
-        · <a href="mailto:bluedskim@gmail.com">Contact</a>
+        <a href="/privacy">{{ t('footer.privacy') }}</a>
+        · <a href="/opensource">{{ t('footer.opensource') }}</a>
+        · <a href="mailto:bluedskim@gmail.com">{{ t('footer.contact') }}</a>
       </p>
     </footer>
   </div>

@@ -56,14 +56,6 @@ def _clear_video_download_allowlist_cache() -> None:
     reset_video_download_allowed_emails_cache()
 
 
-@pytest.fixture
-def jinja_env() -> Environment:
-    return Environment(
-        loader=FileSystemLoader(str(PACKAGE_DIR / "templates")),
-        autoescape=select_autoescape(["html", "xml"]),
-    )
-
-
 def _allow_test_emails(monkeypatch: pytest.MonkeyPatch, *emails: str) -> None:
     monkeypatch.setenv(
         "REMASTERED_WEB_VIDEO_DOWNLOAD_ALLOWED_EMAILS",
@@ -163,8 +155,8 @@ def _create_completed_youtube_job(client: TestClient, video_id: str = "abc123456
     return job_id
 
 
-def test_video_button_shown_for_completed_youtube_job(jinja_env: Environment) -> None:
-    html = jinja_env.get_template("partials/job_players.html").render(
+def test_video_button_shown_for_completed_youtube_job(i18n_jinja_env) -> None:
+    html = i18n_jinja_env.get_template("partials/job_players.html").render(
         job={"id": "job-yt", "youtube_url": "https://www.youtube.com/watch?v=abc123"},
         audio_ok=True,
         mastered_ok=True,
@@ -179,8 +171,8 @@ def test_video_button_shown_for_completed_youtube_job(jinja_env: Environment) ->
     assert "data-video-download" in html
 
 
-def test_video_button_hidden_without_youtube_flag(jinja_env: Environment) -> None:
-    html = jinja_env.get_template("partials/job_players.html").render(
+def test_video_button_hidden_without_youtube_flag(i18n_jinja_env) -> None:
+    html = i18n_jinja_env.get_template("partials/job_players.html").render(
         job={"id": "job-up"},
         audio_ok=True,
         mastered_ok=True,

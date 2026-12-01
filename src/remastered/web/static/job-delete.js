@@ -1,6 +1,9 @@
 (function () {
-  const CONFIRM_MESSAGE =
-    "Permanently delete this job and its audio files? This cannot be undone.";
+  function confirmMessage() {
+    return typeof window.t === "function"
+      ? window.t("job.delete.confirm")
+      : "Permanently delete this job and its audio files? This cannot be undone.";
+  }
 
   function isDeleteBusy(btn) {
     if (!btn) return false;
@@ -29,7 +32,10 @@
           list.remove();
           const empty = document.createElement("p");
           empty.className = "muted empty-state";
-          empty.textContent = "No jobs yet. Start your first one above.";
+          empty.textContent =
+            typeof window.t === "function"
+              ? window.t("job.list.empty")
+              : "No jobs yet. Start your first one above.";
           section.appendChild(empty);
         }
       }
@@ -47,7 +53,7 @@
     if (btn) btn.dataset.deletePending = "1";
     let confirmed = false;
     try {
-      confirmed = window.confirm(CONFIRM_MESSAGE);
+      confirmed = window.confirm(confirmMessage());
     } finally {
       if (btn && !confirmed) delete btn.dataset.deletePending;
     }
@@ -90,7 +96,11 @@
       .then(finishDelete)
       .catch(function () {
         setDeleteInFlight(btn, false);
-        window.alert("Could not delete this job. Try again.");
+        window.alert(
+          typeof window.t === "function"
+            ? window.t("job.delete.failed")
+            : "Could not delete this job. Try again."
+        );
       });
   }
 

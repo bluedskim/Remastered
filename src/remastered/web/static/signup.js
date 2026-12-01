@@ -1,4 +1,8 @@
 (function () {
+  function tr(key, params) {
+    return typeof window.t === "function" ? window.t(key, params) : null;
+  }
+
   const root = document.getElementById("signup-root");
   if (!root) return;
 
@@ -21,6 +25,7 @@
     }
     sendBtn.disabled = true;
     sendStatus.textContent =
+      tr("auth.error.resend_wait", { seconds: remaining }) ||
       "You can request another code in " + remaining + " seconds.";
   }
 
@@ -36,11 +41,12 @@
   sendBtn.addEventListener("click", async function () {
     const email = (emailInput.value || "").trim();
     if (!email) {
-      sendStatus.textContent = "Enter your email address.";
+      sendStatus.textContent =
+        tr("auth.verify.enter_email") || "Enter your email address.";
       return;
     }
     sendBtn.disabled = true;
-    sendStatus.textContent = "Sending…";
+    sendStatus.textContent = tr("auth.verify.sending") || "Sending…";
     try {
       const body = new URLSearchParams();
       body.set("login_id", email);
@@ -54,14 +60,16 @@
       });
       if (!resp.ok) {
         sendStatus.textContent =
-          data.message || "Could not send verification code.";
+          data.message || tr("auth.verify.send_failed") || "Could not send verification code.";
         sendBtn.disabled = false;
         return;
       }
-      sendStatus.textContent = "Verification code sent to your email.";
+      sendStatus.textContent =
+        tr("auth.verify.sent") || "Verification code sent to your email.";
       startCooldown();
     } catch (e) {
-      sendStatus.textContent = "Network error. Please try again.";
+      sendStatus.textContent =
+        tr("auth.verify.network_error") || "Network error. Please try again.";
       sendBtn.disabled = false;
     }
   });

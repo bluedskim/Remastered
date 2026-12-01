@@ -1,20 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Privacy — Remastered{% endblock %}
+{% block title %}{{ t('privacy.title_page') }}{% endblock %}
 {% block content %}
 <section class="card">
-  <h1 class="section-title">Privacy</h1>
-  <p class="muted small">Last updated: {{ privacy_updated }}</p>
+  <h1 class="section-title">{{ t('privacy.heading') }}</h1>
+  <p class="muted small">{{ t('privacy.updated', date=privacy_updated) }}</p>
   <div class="privacy-body">
-    <p>{{ privacy_notice }}</p>
+    <p>{{ t('privacy.account_notice') }}</p>
     <p>
       {% if retention_exempt | default(false) %}
-      Job audio files and related outputs are kept until you delete them.
+      {{ t('privacy.retention_kept') }}
       {% else %}
-      Job audio files and related outputs are removed automatically after
-      <strong>{{ privacy_retention_days }} days</strong> (configured server retention).
+      {{ t('privacy.retention_days', days=privacy_retention_days) }}
       {% endif %}
     </p>
   </div>
-  <p class="small"><a href="/">← Back to home</a></p>
+  <p class="small"><a href="/">{{ t('privacy.back') }}</a></p>
 </section>
 {% endblock %}

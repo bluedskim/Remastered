@@ -3,22 +3,13 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from jinja2 import Environment, FileSystemLoader, select_autoescape
-
 from remastered.web.app import PACKAGE_DIR
 
 AB_PLAYER_JS = Path(PACKAGE_DIR) / "static" / "ab-player.js"
 
 
-@pytest.fixture
-def jinja_env() -> Environment:
-    return Environment(
-        loader=FileSystemLoader(str(PACKAGE_DIR / "templates")),
-        autoescape=select_autoescape(["html", "xml"]),
-    )
-
-
-def test_job_players_ab_compare_template(jinja_env: Environment) -> None:
+def test_job_players_ab_compare_template(i18n_jinja_env) -> None:
+    jinja_env = i18n_jinja_env
     html = jinja_env.get_template("partials/job_players.html").render(
         job={"id": "job-abc"},
         audio_ok=True,
@@ -95,8 +86,8 @@ def test_ab_player_js_hybrid_repeat_engine() -> None:
     assert "handleTrackEnded" in ended_block
 
 
-def test_job_players_download_when_logged_in(jinja_env: Environment) -> None:
-    html = jinja_env.get_template("partials/job_players.html").render(
+def test_job_players_download_when_logged_in(i18n_jinja_env) -> None:
+    html = i18n_jinja_env.get_template("partials/job_players.html").render(
         job={"id": "job-abc"},
         audio_ok=True,
         mastered_ok=True,
@@ -109,8 +100,8 @@ def test_job_players_download_when_logged_in(jinja_env: Environment) -> None:
     assert "/signup?next=" not in html
 
 
-def test_job_players_single_when_only_mastered(jinja_env: Environment) -> None:
-    html = jinja_env.get_template("partials/job_players.html").render(
+def test_job_players_single_when_only_mastered(i18n_jinja_env) -> None:
+    html = i18n_jinja_env.get_template("partials/job_players.html").render(
         job={"id": "job-abc"},
         audio_ok=False,
         mastered_ok=True,

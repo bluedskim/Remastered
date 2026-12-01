@@ -8,6 +8,13 @@ import pytest
 from starlette.requests import Request
 
 
+@pytest.fixture
+def i18n_jinja_env():
+    from remastered.web.app import templates
+
+    return templates.env
+
+
 @pytest.fixture(autouse=True)
 def _pin_test_locale_to_english(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
     if request.node.get_closest_marker("locale"):
