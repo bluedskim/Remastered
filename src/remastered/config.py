@@ -32,6 +32,9 @@ class RemasteredSettings(BaseSettings):
     upload_category_id: str = "10"
     oauth_local_port: int | None = None
     oauth_use_console: bool = False
+    low_band_eq: bool = True
+    low_band_eq_extra_db_vs_stock: float = 6.0
+    low_band_eq_absolute_boost_ceiling_db: float = 12.0
 
     @field_validator("work_dir", "token_path", mode="before")
     @classmethod

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 from dataclasses import dataclass
 from typing import Literal
 
@@ -150,6 +151,8 @@ def _apply_stereo_width_donor(
         boundary="zeros",
     )
     side_corr = _align_istft_length(side_corr, n_out)
+    del f_d, z_om, z_os, f_m, z_pm, z_ps, z_ps_scaled, donor_mid, donor_side
+    gc.collect()
     return ms_to_lr(out_mid, side_corr)
 
 
