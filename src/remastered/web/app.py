@@ -410,6 +410,7 @@ def _job_media_context(
     *,
     identity: RequestIdentity | None = None,
     store: JobStore | None = None,
+    spectrum_resolve: bool = True,
 ) -> dict[str, bool | str | None]:
     ws = _web_settings()
     retention_exempt = (
@@ -460,14 +461,23 @@ def _job_media_context(
 
     spectrum_comparison: dict | None = None
     if audio_ok and mastered_ok and job.get("status") == "completed":
-        from remastered.web.job_spectrum import resolve_spectrum_for_job
-
-        spectrum_comparison = resolve_spectrum_for_job(
-            job,
-            store=store,
-            work_dir=work,
-            ffmpeg_path=settings.ffmpeg_path,
+        from remastered.web.job_spectrum import (
+            parse_stored_spectrum,
+            resolve_spectrum_for_job,
+            spectrum_has_level_data,
         )
+
+        if spectrum_resolve:
+            spectrum_comparison = resolve_spectrum_for_job(
+                job,
+                store=store,
+                work_dir=work,
+                ffmpeg_path=settings.ffmpeg_path,
+            )
+        else:
+            cached = parse_stored_spectrum(job.get("spectrum_comparison_json"))
+            if cached is not None and spectrum_has_level_data(cached):
+                spectrum_comparison = cached
 
     return {
         "audio_ok": audio_ok,
@@ -492,8 +502,14 @@ def _job_page_media_feedback_context(
     *,
     identity: RequestIdentity,
     store: JobStore,
+    spectrum_resolve: bool = True,
 ) -> dict:
-    media_ctx = _job_media_context(job, identity=identity, store=store)
+    media_ctx = _job_media_context(
+        job,
+        identity=identity,
+        store=store,
+        spectrum_resolve=spectrum_resolve,
+    )
     feedback_ctx = job_feedback_template_context(
         job,
         identity=identity,
@@ -1299,7 +1315,12 @@ def job_panel(
     if not job:
         raise HTTPException(status_code=404, detail="Job not found.")
     logs = prepare_job_logs(store.get_logs(job_id))
-    page_ctx = _job_page_media_feedback_context(job, identity=identity, store=store)
+    page_ctx = _job_page_media_feedback_context(
+        job,
+        identity=identity,
+        store=store,
+        spectrum_resolve=False,
+    )
     ctx = {
         "job": _enrich_job(job, store),
         "logs": logs,
@@ -1316,6 +1337,41 @@ def job_panel(
         "partials/job_panel_poll.html",
         ctx,
         status_code=status_code,
+    )
+
+
+@fastapi_application.get("/jobs/{job_id}/spectrum-panel", response_class=HTMLResponse)
+def job_spectrum_panel(
+    request: Request,
+    job_id: str,
+    identity: RequestIdentity = Depends(require_identity),
+    store: JobStore = Depends(get_store),
+) -> HTMLResponse:
+    """HTML fragment for the spectrum card (lazy compute on first successful load)."""
+    job = store.get_job_for_access(
+        job_id,
+        account_id=identity.account_id,
+        anon_id=identity.anon_id,
+    )
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    page_ctx = _job_page_media_feedback_context(
+        job,
+        identity=identity,
+        store=store,
+        spectrum_resolve=True,
+    )
+    if job.get("status") != "completed" or not page_ctx.get("ab_compare_ok"):
+        raise HTTPException(status_code=404, detail="Spectrum not available.")
+    if not page_ctx.get("spectrum_comparison"):
+        raise HTTPException(status_code=404, detail="Spectrum not available.")
+    return templates.TemplateResponse(
+        request,
+        "partials/job_spectrum.html",
+        {
+            "job": _enrich_job(job, store),
+            **page_ctx,
+        },
     )
 
 

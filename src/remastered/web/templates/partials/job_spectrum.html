@@ -1,5 +1,6 @@
-{% if spectrum_comparison and job.status == 'completed' %}
-<details class="card spectrum-panel" data-spectrum-panel>
+{% if job.status == 'completed' and ab_compare_ok %}
+{% if spectrum_comparison %}
+<details class="card spectrum-panel" data-spectrum-panel data-spectrum-ready>
   <summary class="spectrum-panel__summary">
     <span class="spectrum-panel__title">Spectrum</span>
     <span class="spectrum-panel__hint small muted">Compare tonal balance</span>
@@ -32,4 +33,17 @@
     <p class="spectrum-tooltip small muted" data-spectrum-tooltip hidden></p>
   </div>
 </details>
+{% else %}
+<details class="card spectrum-panel spectrum-panel--pending" data-spectrum-panel data-spectrum-fetch="/jobs/{{ job.id }}/spectrum-panel" open>
+  <summary class="spectrum-panel__summary">
+    <span class="spectrum-panel__title">Spectrum</span>
+    <span class="spectrum-panel__hint small muted">Compare tonal balance</span>
+  </summary>
+  <div class="spectrum-panel__body">
+    <p class="spectrum-panel__loading small muted" data-spectrum-loading-message role="status">
+      Preparing spectrum comparison…
+    </p>
+  </div>
+</details>
+{% endif %}
 {% endif %}
