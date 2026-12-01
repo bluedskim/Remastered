@@ -27,9 +27,9 @@ def test_loudness_offset_db() -> None:
 
 
 def test_spectrum_has_level_data() -> None:
-    assert not spectrum_has_level_data({"v": 1, "lu": [-23, -23, -23]})
-    assert spectrum_has_level_data({"v": 2, "lu": [-23.0, -25.3, -16.3]})
-    assert not spectrum_has_level_data({"v": 2, "lu": [-23, -23]})
+    assert not spectrum_has_level_data({"v": 2, "lu": [-23, -23, -23]})
+    assert spectrum_has_level_data({"v": 3, "lu": [-23.0, -25.3, -16.3]})
+    assert not spectrum_has_level_data({"v": 3, "lu": [-23, -23]})
 
 
 def test_compute_includes_integrated_lufs(
@@ -100,7 +100,7 @@ def test_resolve_recomputes_v1_without_lu(
         mastered_path=str(tmp_path / "m.wav"),
         spectrum_comparison_json=json.dumps(v1),
     )
-    v2 = {**v1, "v": 2, "lu": [-23.0, -24.0, -16.0]}
+    v2 = {**v1, "v": SPECTRUM_JSON_VERSION, "lu": [-23.0, -24.0, -16.0]}
     compute_calls: list[str] = []
 
     def fake_compute(**_: object) -> dict:
@@ -132,7 +132,7 @@ def test_resolve_recomputes_v1_without_lu(
     refreshed = store.get_job(job_id)
     assert refreshed is not None
     stored = json.loads(refreshed["spectrum_comparison_json"])
-    assert stored["v"] == 2
+    assert stored["v"] == SPECTRUM_JSON_VERSION
     assert stored["lu"] == [-23.0, -24.0, -16.0]
 
 

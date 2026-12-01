@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import soundfile as sf
 
-from remastered.treble_cutoff import welch_magnitude_db
 from remastered.web.integrated_loudness import measure_integrated_lufs
 from remastered.web.media import media_exists
 from remastered.web.reference_resolve import reference_cache_wav
@@ -22,7 +21,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-SPECTRUM_JSON_VERSION = 2
+SPECTRUM_JSON_VERSION = 3
 LOUDNESS_TARGET_LUFS = -23.0
 FREQ_MIN_HZ = 20.0
 FREQ_MAX_HZ = 20_000.0
@@ -87,9 +86,16 @@ def loudness_offset_db(integrated_lufs: float) -> float:
     return float(integrated_lufs) - LOUDNESS_TARGET_LUFS
 
 
+def welch_nperseg_for_spectrum(sample_rate: int, n_samples: int) -> int:
+    """Welch segment size so ~20 Hz 1/3-octave bands have bins at common rates."""
+    base = max(16_384, int(round(sample_rate * 16_384 / 48_000)))
+    cap = max(256, n_samples // 4)
+    return min(base, cap)
+
+
 def spectrum_has_level_data(payload: dict[str, Any]) -> bool:
-    """True when stored JSON includes per-curve integrated LUFS (v2+)."""
-    if int(payload.get("v", 0)) < 2:
+    """True when stored JSON includes per-curve integrated LUFS (v3+)."""
+    if int(payload.get("v", 0)) < SPECTRUM_JSON_VERSION:
         return False
     lu = payload.get("lu")
     if not isinstance(lu, list) or len(lu) != 3:
@@ -136,6 +142,22 @@ def _smooth_third_octave(
             continue
         lin = 10.0 ** (np.nanmean(segment) / 10.0)
         out[i] = 10.0 * np.log10(max(lin, 1e-30))
+    valid = np.flatnonzero(np.isfinite(out))
+    if valid.size == 0:
+        return out
+    for i in range(len(out)):
+        if np.isfinite(out[i]):
+            continue
+        left = valid[valid < i]
+        right = valid[valid > i]
+        if left.size and right.size:
+            li, ri = int(left[-1]), int(right[0])
+            t = (i - li) / (ri - li)
+            out[i] = out[li] + t * (out[ri] - out[li])
+        elif left.size:
+            out[i] = out[int(left[-1])]
+        elif right.size:
+            out[i] = out[int(right[0])]
     return out
 
 
@@ -171,25 +193,19 @@ def compute_spectrum_comparison(
             return None
         integrated_lufs.append(round(float(lufs), 1))
         mono = _lufs_gain(mono, lufs)
-        freqs, db = welch_magnitude_db(mono, sr)
+        freqs, db = _welch_for_spectrum(mono, sr)
         binned = _smooth_third_octave(freqs, db, grid)
         if np.any(np.isnan(binned)):
             valid = ~np.isnan(binned)
             if np.count_nonzero(valid) < NUM_POINTS // 2:
                 return None
-            binned = np.interp(
-                grid,
-                grid[valid],
-                binned[valid],
-                left=np.nan,
-                right=np.nan,
-            )
+            binned = np.interp(grid, grid[valid], binned[valid])
         rel = _spectrum_db_relative(binned, grid)
         curves_db.append(rel)
 
     def _round_list(arr: np.ndarray) -> list[float]:
-        cleaned = np.where(np.isnan(arr), 0.0, arr)
-        return [round(float(x), 1) for x in cleaned]
+        finite = np.where(np.isnan(arr), np.nanmedian(arr), arr)
+        return [round(float(x), 1) for x in finite]
 
     freqs_out = [round(float(f), 1) if f < 1000 else round(float(f), 0) for f in grid]
     return {
@@ -311,9 +327,25 @@ def resolve_spectrum_for_job(
     return payload
 
 
+def _welch_for_spectrum(mono: np.ndarray, sample_rate: int) -> tuple[np.ndarray, np.ndarray]:
+    from scipy import signal as sig
+
+    nperseg = welch_nperseg_for_spectrum(sample_rate, len(mono))
+    freqs, psd = sig.welch(
+        mono,
+        fs=sample_rate,
+        nperseg=nperseg,
+        noverlap=nperseg // 2,
+        window="hann",
+        scaling="density",
+    )
+    mag = np.sqrt(np.maximum(psd, 0.0))
+    return freqs, 20.0 * np.log10(np.maximum(mag, 1e-20))
+
+
 def curve_from_mono(mono: np.ndarray, sample_rate: int) -> np.ndarray:
     """Welch → 1/3-octave log grid → dB relative to 500–2 kHz (tests)."""
-    freqs, db = welch_magnitude_db(mono, sample_rate)
+    freqs, db = _welch_for_spectrum(mono, sample_rate)
     grid = _log_freq_grid()
     binned = _smooth_third_octave(freqs, db, grid)
     return _spectrum_db_relative(binned, grid)

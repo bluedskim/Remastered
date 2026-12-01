@@ -223,7 +223,7 @@ def test_job_detail_shows_spectrum_panel(tmp_path: Path, monkeypatch: pytest.Mon
     from remastered.web.db import JobStore
 
     fake = {
-        "v": 2,
+        "v": SPECTRUM_JSON_VERSION,
         "f": [100.0, 1000.0],
         "o": [0.0, 0.0],
         "r": [1.0, 1.0],
@@ -337,7 +337,7 @@ def test_spectrum_api_access_control(tmp_path: Path, monkeypatch: pytest.MonkeyP
     from remastered.web.db import JobStore
 
     fake = {
-        "v": 2,
+        "v": SPECTRUM_JSON_VERSION,
         "f": [100.0],
         "o": [0.0],
         "r": [0.0],
@@ -363,7 +363,7 @@ def test_spectrum_api_access_control(tmp_path: Path, monkeypatch: pytest.MonkeyP
         )
         ok = client.get(f"/api/jobs/{job_id}/spectrum-comparison")
         assert ok.status_code == 200
-        assert ok.json()["v"] == 2
+        assert ok.json()["v"] == SPECTRUM_JSON_VERSION
         assert ok.json()["lu"] == [-23.0, -23.0, -23.0]
 
     with TestClient(fastapi_application) as stranger:
