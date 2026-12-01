@@ -44,6 +44,9 @@ def test_job_players_ab_compare_template(jinja_env: Environment) -> None:
     assert "Repeat (R)" in html
     assert 'data-ab-loudness-match' in html
     assert "Match loudness (playback only)" in html
+    loudness_btn = html.split("data-ab-loudness-match")[1].split("</button>")[0]
+    assert 'aria-pressed="false"' in loudness_btn
+    assert "ab-loudness-match-on" not in loudness_btn
     assert "data-ab-loudness-attenuation" not in html
     assert "downloads are unchanged" in html
     listen = html.index("data-ab-listen-toggle")
