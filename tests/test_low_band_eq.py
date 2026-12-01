@@ -11,7 +11,8 @@ from remastered.low_band_eq import (
     DEFAULT_ABSOLUTE_BOOST_CEILING_DB,
     DEFAULT_EXTRA_DB_VS_STOCK,
     LowBandEqConfig,
-    _cap_low_vs_stock,
+    cap_low_correction_db,
+    stock_db_on_freqs,
     _sub_unity_taper,
 )
 from remastered.master import run_matchering
@@ -59,7 +60,8 @@ def test_boost_cap_limits_extreme_reference() -> None:
         extra_db_vs_stock=DEFAULT_EXTRA_DB_VS_STOCK,
         absolute_boost_ceiling_db=DEFAULT_ABSOLUTE_BOOST_CEILING_DB,
     )
-    capped = _cap_low_vs_stock(freqs, low, stock, 44_100, lb)
+    stock_db = stock_db_on_freqs(freqs, stock, 44_100)
+    capped = cap_low_correction_db(freqs, low, stock_db, lb)
     assert capped[0] <= DEFAULT_ABSOLUTE_BOOST_CEILING_DB + 0.01
 
 

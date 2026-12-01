@@ -32,46 +32,25 @@ class LowBandEqConfig:
     absolute_boost_ceiling_db: float = DEFAULT_ABSOLUTE_BOOST_CEILING_DB
 
 
-def _welch_psd_db_chunked(mono: np.ndarray, sample_rate: int) -> tuple[np.ndarray, np.ndarray]:
-    """Average Welch PSD (dB magnitude) over the full file with bounded memory."""
+def _welch_psd_db(mono: np.ndarray, sample_rate: int) -> tuple[np.ndarray, np.ndarray]:
+    """Whole-file Welch PSD (matches scipy across all overlapping segments)."""
     mono = np.asarray(mono, dtype=np.float64, order="C")
     n = len(mono)
-    nperseg = WELCH_NPERSEG
-    if n < nperseg:
-        nperseg = max(256, n // 2) | 1
-    step = nperseg
-    accum: np.ndarray | None = None
-    count = 0
-    freqs_out: np.ndarray | None = None
-    for start in range(0, n, step):
-        seg = mono[start : start + nperseg]
-        if len(seg) < nperseg // 4:
-            continue
-        if len(seg) < nperseg:
-            seg = np.pad(seg, (0, nperseg - len(seg)))
-        freqs, psd = signal.welch(
-            seg,
-            fs=sample_rate,
-            nperseg=nperseg,
-            noverlap=nperseg // 2,
-            window="hann",
-            scaling="density",
-        )
-        mag = np.sqrt(np.maximum(psd, 0.0, dtype=np.float64))
-        if accum is None:
-            accum = mag.astype(np.float64, copy=False)
-            freqs_out = freqs
-        else:
-            accum += mag
-        count += 1
-        del seg, psd, mag
-    if accum is None or freqs_out is None or count == 0:
-        freqs_out = np.fft.rfftfreq(nperseg, 1.0 / sample_rate)
-        return freqs_out, np.zeros_like(freqs_out)
-    accum /= count
-    mag_db = 20.0 * np.log10(np.maximum(accum, 1e-20))
-    del accum
-    return freqs_out, mag_db
+    nperseg = WELCH_NPERSEG if n >= WELCH_NPERSEG else max(256, n // 2) | 1
+    if n < 32:
+        freqs = np.fft.rfftfreq(max(n, 4), 1.0 / sample_rate)
+        return freqs, np.zeros_like(freqs)
+    freqs, psd = signal.welch(
+        mono,
+        fs=sample_rate,
+        nperseg=nperseg,
+        noverlap=nperseg // 2,
+        window="hann",
+        scaling="density",
+        average="mean",
+    )
+    mag = np.sqrt(np.maximum(psd, 0.0))
+    return freqs, 20.0 * np.log10(np.maximum(mag, 1e-20))
 
 
 def _smooth_log_gaussian(
@@ -128,8 +107,8 @@ def _low_band_gain_db(
     sample_rate: int,
     lb: LowBandEqConfig,
 ) -> tuple[np.ndarray, np.ndarray]:
-    freqs_t, db_t = _welch_psd_db_chunked(target_mid, sample_rate)
-    freqs_r, db_r = _welch_psd_db_chunked(reference_mid, sample_rate)
+    freqs_t, db_t = _welch_psd_db(target_mid, sample_rate)
+    freqs_r, db_r = _welch_psd_db(reference_mid, sample_rate)
     if len(freqs_r) != len(freqs_t) or not np.allclose(freqs_r, freqs_t):
         db_r = np.interp(freqs_t, freqs_r, db_r, left=db_r[0], right=db_r[-1])
     diff_db = _smooth_log_gaussian(freqs_t, db_r - db_t)
@@ -163,29 +142,69 @@ def _stock_matching_linear(
     return matching_f
 
 
-def _cap_low_vs_stock(
+def stock_db_on_freqs(
     freqs_hz: np.ndarray,
-    low_db: np.ndarray,
     stock_linear: np.ndarray,
     sample_rate: int,
-    lb: LowBandEqConfig,
 ) -> np.ndarray:
     grid = sample_rate * 0.5 * np.linspace(0, 1, len(stock_linear))
     stock_db = 20.0 * np.log10(np.maximum(stock_linear, 1e-12))
-    out_db = np.zeros_like(low_db)
+    return np.interp(
+        freqs_hz,
+        grid,
+        stock_db,
+        left=float(stock_db[min(1, len(stock_db) - 1)]),
+        right=float(stock_db[-1]),
+    )
+
+
+def cap_low_correction_db(
+    freqs_hz: np.ndarray,
+    low_db: np.ndarray,
+    stock_db_at_freqs: np.ndarray,
+    lb: LowBandEqConfig,
+) -> np.ndarray:
+    """Limit low-band correction vs stock (per freq) and absolute boost ceiling."""
     extra = lb.extra_db_vs_stock
     boost_cap = lb.absolute_boost_ceiling_db
+    out = np.empty_like(low_db)
     for i, f in enumerate(freqs_hz):
         if f <= 0:
-            out_db[i] = 0.0
+            out[i] = 0.0
             continue
-        s_db = float(np.interp(f, grid, stock_db, left=stock_db[1], right=stock_db[-1]))
+        s_db = float(stock_db_at_freqs[i])
         want = float(low_db[i])
-        clamped = float(np.clip(want, s_db - extra, s_db + extra))
-        max_boost = boost_cap  # vs 0 dB correction (unity)
-        clamped = min(clamped, max_boost)
-        out_db[i] = clamped
-    return out_db
+        delta = float(np.clip(want - s_db, -extra, extra))
+        clamped = s_db + delta
+        if clamped > boost_cap:
+            clamped = boost_cap
+        out[i] = clamped
+    return out
+
+
+def trial_combined_gain_db(
+    freqs_hz: np.ndarray,
+    low_db: np.ndarray,
+    stock_db_at_freqs: np.ndarray,
+    *,
+    apply_caps: LowBandEqConfig | None,
+) -> np.ndarray:
+    """Reference trial spectrum: cap low vs stock, raised-cosine blend in dB."""
+    if apply_caps is not None:
+        low_use = cap_low_correction_db(freqs_hz, low_db, stock_db_at_freqs, apply_caps)
+    else:
+        low_use = low_db
+    out = np.empty_like(low_use)
+    for i, f in enumerate(freqs_hz):
+        w = _blend_weight(float(f))
+        stock_db = float(stock_db_at_freqs[i])
+        if f >= BLEND_HI_HZ:
+            out[i] = stock_db
+        elif f <= BLEND_LO_HZ:
+            out[i] = float(low_use[i])
+        else:
+            out[i] = w * float(low_use[i]) + (1.0 - w) * stock_db
+    return out
 
 
 def _combined_matching_linear(
@@ -195,26 +214,33 @@ def _combined_matching_linear(
     sample_rate: int,
     lb: LowBandEqConfig,
 ) -> np.ndarray:
-    capped_low_db = _cap_low_vs_stock(freqs_hz, low_gain_db, stock_linear, sample_rate, lb)
     n_bins = FIR_TAPS // 2 + 1
     grid = sample_rate * 0.5 * np.linspace(0, 1, n_bins)
     grid_stock = sample_rate * 0.5 * np.linspace(0, 1, len(stock_linear))
-    stock_db = 20.0 * np.log10(np.maximum(stock_linear, 1e-12))
-    stock_full = np.interp(grid, grid_stock, stock_db, left=stock_db[1], right=stock_db[-1])
-    low_on_grid = np.interp(
+    stock_db_coarse = 20.0 * np.log10(np.maximum(stock_linear, 1e-12))
+    stock_full = np.interp(
+        grid,
+        grid_stock,
+        stock_db_coarse,
+        left=float(stock_db_coarse[min(1, len(stock_db_coarse) - 1)]),
+        right=float(stock_db_coarse[-1]),
+    )
+    stock_on_welch = stock_db_on_freqs(freqs_hz, stock_linear, sample_rate)
+    combined_on_welch = trial_combined_gain_db(
+        freqs_hz,
+        low_gain_db,
+        stock_on_welch,
+        apply_caps=lb,
+    )
+    combined_db = np.interp(
         grid,
         freqs_hz,
-        capped_low_db,
-        left=0.0,
-        right=0.0,
+        combined_on_welch,
+        left=float(combined_on_welch[0]) if len(combined_on_welch) else 0.0,
+        right=stock_full[-1],
     )
-    combined_db = np.empty_like(grid)
-    for i, f in enumerate(grid):
-        w = _blend_weight(float(f))
-        low_lin = 10.0 ** (low_on_grid[i] / 20.0)
-        stock_lin = 10.0 ** (stock_full[i] / 20.0)
-        blend_lin = w * low_lin + (1.0 - w) * stock_lin
-        combined_db[i] = 20.0 * np.log10(max(blend_lin, 1e-12))
+    above = grid >= BLEND_HI_HZ
+    combined_db[above] = stock_full[above]
     return 10.0 ** (combined_db / 20.0)
 
 
