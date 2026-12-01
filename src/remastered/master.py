@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,9 +21,10 @@ from remastered.stereo_width import (
     preserve_stereo_width,
     stereo_side_mid_ratio_db,
 )
+from remastered.config import resolve_settings
+from remastered.low_band_eq import LowBandEqConfig, match_frequencies_with_low_band
 from remastered.treble_cutoff import (
     TrebleHoldPlan,
-    match_frequencies_with_treble_hold,
     treble_hold_log_message,
 )
 
@@ -42,12 +44,9 @@ def _matchering_no_limiter(
     *,
     treble_hold_plan: TrebleHoldPlan | None = None,
     use_stock_frequency_match: bool = True,
+    low_band: LowBandEqConfig | None = None,
 ) -> tuple[np.ndarray, float]:
-    from matchering.stages import (
-        __correct_levels,
-        __match_frequencies,
-        __match_levels,
-    )
+    from matchering.stages import __correct_levels, __match_levels
 
     (
         target_mid,
@@ -62,27 +61,28 @@ def _matchering_no_limiter(
         reference_match_rms,
     ) = __match_levels(target, reference, config)
 
-    if use_stock_frequency_match and treble_hold_plan is None:
-        result_no_limiter, result_no_limiter_mid = __match_frequencies(
-            target_mid,
-            target_side,
-            target_mid_loudest_pieces,
-            reference_mid_loudest_pieces,
-            target_side_loudest_pieces,
-            reference_side_loudest_pieces,
-            config,
-        )
-    else:
-        result_no_limiter, result_no_limiter_mid = match_frequencies_with_treble_hold(
-            target_mid,
-            target_side,
-            target_mid_loudest_pieces,
-            reference_mid_loudest_pieces,
-            target_side_loudest_pieces,
-            reference_side_loudest_pieces,
-            config,
-            treble_hold_plan,
-        )
+    plan = None if use_stock_frequency_match else treble_hold_plan
+
+    result_no_limiter, result_no_limiter_mid = match_frequencies_with_low_band(
+        target_mid,
+        target_side,
+        target_mid_loudest_pieces,
+        reference_mid_loudest_pieces,
+        target_side_loudest_pieces,
+        reference_side_loudest_pieces,
+        target_mid,
+        0.5 * (reference[:, 0] + reference[:, 1]),
+        config,
+        treble_plan=plan,
+        lb=low_band,
+    )
+    del (
+        target_mid_loudest_pieces,
+        target_side_loudest_pieces,
+        reference_mid_loudest_pieces,
+        reference_side_loudest_pieces,
+    )
+    gc.collect()
 
     result_no_limiter = __correct_levels(
         result_no_limiter,
@@ -140,6 +140,7 @@ def run_matchering(
     stem: str = "mastered",
     stereo_width: StereoWidthMode = DEFAULT_STEREO_WIDTH_MODE,
     keep_source_treble_above_reference_cutoff: bool = True,
+    low_band_eq: bool | None = None,
     log_line: Callable[[str], None] | None = None,
 ) -> MasterResult:
     """matchering으로 target을 reference에 맞춰 마스터링합니다."""
@@ -177,6 +178,14 @@ def run_matchering(
 
     target, reference, sample_rate = _load_and_check_pair(target_wav, reference_wav, config)
     target_snapshot = np.copy(target)
+
+    settings = resolve_settings()
+    lb_enabled = settings.low_band_eq if low_band_eq is None else low_band_eq
+    low_band = LowBandEqConfig(
+        enabled=lb_enabled,
+        extra_db_vs_stock=settings.low_band_eq_extra_db_vs_stock,
+        absolute_boost_ceiling_db=settings.low_band_eq_absolute_boost_ceiling_db,
+    )
     sm_orig = stereo_side_mid_ratio_db(target_snapshot)
     _log(f"Stereo width (original Side/Mid): {sm_orig:.2f} dB")
 
@@ -196,7 +205,12 @@ def run_matchering(
         config,
         treble_hold_plan=treble_hold_plan,
         use_stock_frequency_match=use_stock_frequency_match,
+        low_band=low_band,
     )
+    if low_band.enabled:
+        _log("Low-band EQ: on (whole-file Welch, blended with stock matchering below ~125 Hz)")
+    else:
+        _log("Low-band EQ: off")
     if keep_source_treble_above_reference_cutoff:
         _log(treble_hold_log_message(treble_hold_plan, detected_fc))
     sm_pre = stereo_side_mid_ratio_db(pre_limiter)
@@ -226,11 +240,16 @@ def run_matchering(
                 f"{decision.result_sm_db:.2f} dB S/M, target {decision.reference_sm_db:.2f} dB)"
             )
 
+    del pre_limiter, target, reference
+    gc.collect()
+
     limited = _finalize_limited(corrected, final_amp, config)
     sm_limited = stereo_side_mid_ratio_db(limited)
     _log(f"Stereo width (after limiter): {sm_limited:.2f} dB")
 
     final = hold_stereo_width_target(corrected, limited, sample_rate)
+    del corrected
+    gc.collect()
     sm_final = stereo_side_mid_ratio_db(final)
     if abs(sm_final - sm_limited) >= 0.05:
         _log(
