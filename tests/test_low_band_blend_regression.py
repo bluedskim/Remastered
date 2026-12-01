@@ -52,6 +52,35 @@ def _legacy_linear_blend_db_on_grid(
     return grid, out
 
 
+def _chunked_welch_mag_only(mono: np.ndarray, sample_rate: int) -> tuple[np.ndarray, np.ndarray]:
+    nperseg = 32_768 if len(mono) >= 32_768 else max(256, len(mono) // 2) | 1
+    step = nperseg
+    acc = None
+    count = 0
+    freqs_out = None
+    for start in range(0, len(mono), step):
+        seg = mono[start : start + nperseg]
+        if len(seg) < nperseg:
+            seg = np.pad(seg, (0, nperseg - len(seg)))
+        freqs, psd = signal.welch(
+            seg,
+            fs=sample_rate,
+            nperseg=nperseg,
+            noverlap=nperseg // 2,
+            window="hann",
+            scaling="density",
+        )
+        mag = np.sqrt(np.maximum(psd, 0.0))
+        if acc is None:
+            acc = mag
+            freqs_out = freqs
+        else:
+            acc = acc + mag
+        count += 1
+    assert freqs_out is not None and acc is not None
+    return freqs_out, 20.0 * np.log10(np.maximum(acc / count, 1e-20))
+
+
 def _chunked_welch_pair(
     target: np.ndarray,
     reference: np.ndarray,
@@ -102,7 +131,7 @@ def test_disjoint_chunk_welch_underestimates_segments_vs_scipy() -> None:
     rng = np.random.default_rng(9)
     mono = rng.standard_normal(n)
     freqs, db_whole = _welch_psd_db(mono, sr)
-    freqs_c, db_chunk = _chunked_welch_pair(mono, mono, sr)
+    freqs_c, db_chunk = _chunked_welch_mag_only(mono, sr)
     # disjoint path averages ~n/nperseg one-segment estimates; scipy uses ~2× more overlap.
     nperseg = 32_768
     expected_scipy_segments = max(1, (n - nperseg // 2) // (nperseg - nperseg // 2))
