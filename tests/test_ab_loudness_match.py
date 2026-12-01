@@ -73,6 +73,15 @@ def test_ab_player_wires_loudness_match_toggle() -> None:
     assert "vol.value =" not in source
 
 
+def test_ab_player_loudness_match_defaults_off_persists_explicit_choice() -> None:
+    source = AB_PLAYER_JS.read_text(encoding="utf-8")
+    assert "var loudnessMatchEnabled = false;" in source
+    load_fn = source.split("function loadLoudnessMatchPreference", 1)[1].split("function saveLoudnessMatchPreference", 1)[0]
+    assert 'stored === "0"' in load_fn
+    assert 'stored === "1"' in load_fn
+    assert "loudnessMatchEnabled = false" in load_fn
+
+
 def test_attenuation_db_to_linear() -> None:
     assert attenuation_db_to_linear(-6.0) == pytest.approx(10 ** (-6.0 / 20.0))
     assert attenuation_db_to_linear(0.0) == 1.0

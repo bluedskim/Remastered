@@ -48,7 +48,7 @@
     var repeatEnabled = true;
     var pendingResumeOnVisible = false;
     var useNativeLoop = false;
-    var loudnessMatchEnabled = true;
+    var loudnessMatchEnabled = false;
     var loudnessGainLinear = { original: 1, remastered: 1 };
     var loudnessGainDb = { original: 0, remastered: 0 };
     var loudnessMeasureReady = false;
@@ -83,7 +83,7 @@
         if (stored === "0") loudnessMatchEnabled = false;
         else if (stored === "1") loudnessMatchEnabled = true;
       } catch (err) {
-        loudnessMatchEnabled = true;
+        loudnessMatchEnabled = false;
       }
     }
 
