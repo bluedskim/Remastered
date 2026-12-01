@@ -11,4 +11,9 @@
   {% include "partials/job_players.html" %}
 </div>
 {% endif %}
+{% if job.status == 'completed' and ab_compare_ok %}
+<div id="job-spectrum" hx-swap-oob="innerHTML">
+  {% include "partials/job_spectrum.html" %}
+</div>
+{% endif %}
 {% endif %}

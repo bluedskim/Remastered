@@ -254,8 +254,6 @@ def test_job_detail_shows_spectrum_panel(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 def test_job_detail_hides_spectrum_when_absent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import time
-
     from fastapi.testclient import TestClient
 
     work = tmp_path / "work"
@@ -273,7 +271,7 @@ def test_job_detail_hides_spectrum_when_absent(tmp_path: Path, monkeypatch: pyte
     )
     monkeypatch.setattr(
         "remastered.web.app.media_exists",
-        lambda *args, **kwargs: True,
+        lambda *args, **kwargs: False,
     )
     monkeypatch.setattr(
         "remastered.web.limits.inspect_youtube_source",
@@ -303,8 +301,6 @@ def test_job_detail_hides_spectrum_when_absent(tmp_path: Path, monkeypatch: pyte
 
 
 def test_spectrum_api_access_control(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    import time
-
     from fastapi.testclient import TestClient
 
     work = tmp_path / "work"
@@ -369,3 +365,169 @@ def test_spectrum_api_access_control(tmp_path: Path, monkeypatch: pytest.MonkeyP
     with TestClient(fastapi_application) as stranger:
         denied = stranger.get(f"/api/jobs/{job_id}/spectrum-comparison")
         assert denied.status_code == 404
+
+
+def test_job_detail_always_loads_spectrum_scripts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+
+    work = tmp_path / "work"
+    refs = tmp_path / "refs"
+    work.mkdir()
+    refs.mkdir()
+    (refs / "ref.wav").write_bytes(b"x")
+    monkeypatch.setenv("REMASTERED_WORK_DIR", str(work))
+    monkeypatch.setenv("REMASTERED_WEB_REFERENCES_DIR", str(refs))
+    monkeypatch.setenv("REMASTERED_WEB_JOB_CREATE_MIN_INTERVAL_SECONDS", "0")
+    monkeypatch.setenv("REMASTERED_MAIL_MODE", "log")
+    monkeypatch.setenv(
+        "REMASTERED_JWT_SECRET",
+        "test-jwt-secret-key-at-least-32-bytes!!",
+    )
+    monkeypatch.setattr(
+        "remastered.web.app.media_exists",
+        lambda *args, **kwargs: True,
+    )
+    monkeypatch.setattr(
+        "remastered.web.limits.inspect_youtube_source",
+        lambda url: {"duration": 120, "filesize": 1000, "title": "Scripts"},
+    )
+
+    from tests.worker_patches import install_fake_worker_pipeline
+
+    install_fake_worker_pipeline(monkeypatch, reference_path=refs / "ref.wav")
+    from remastered.web.app import fastapi_application
+
+    with TestClient(fastapi_application) as client:
+        client.get("/")
+        resp = client.post(
+            "/jobs",
+            data={
+                "youtube_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "reference_name": "ref.wav",
+            },
+            follow_redirects=False,
+        )
+        job_id = resp.headers["location"].split("/")[-1]
+        detail_running = client.get(f"/jobs/{job_id}")
+        assert "/static/job-spectrum.js?v=" in detail_running.text
+        assert "/static/job-spectrum-loader.js?v=" in detail_running.text
+
+
+def test_job_panel_poll_oob_spectrum_when_completed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+
+    work = tmp_path / "work"
+    refs = tmp_path / "refs"
+    work.mkdir()
+    refs.mkdir()
+    (refs / "ref.wav").write_bytes(b"x")
+    monkeypatch.setenv("REMASTERED_WORK_DIR", str(work))
+    monkeypatch.setenv("REMASTERED_WEB_REFERENCES_DIR", str(refs))
+    monkeypatch.setenv("REMASTERED_WEB_JOB_CREATE_MIN_INTERVAL_SECONDS", "0")
+    monkeypatch.setenv("REMASTERED_MAIL_MODE", "log")
+    monkeypatch.setenv(
+        "REMASTERED_JWT_SECRET",
+        "test-jwt-secret-key-at-least-32-bytes!!",
+    )
+    monkeypatch.setattr(
+        "remastered.web.app.media_exists",
+        lambda *args, **kwargs: True,
+    )
+    monkeypatch.setattr(
+        "remastered.web.limits.inspect_youtube_source",
+        lambda url: {"duration": 120, "filesize": 1000, "title": "Poll OOB"},
+    )
+
+    from tests.worker_patches import install_fake_worker_pipeline
+
+    install_fake_worker_pipeline(monkeypatch, reference_path=refs / "ref.wav")
+    from remastered.web.app import fastapi_application
+
+    with TestClient(fastapi_application) as client:
+        client.get("/")
+        resp = client.post(
+            "/jobs",
+            data={
+                "youtube_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "reference_name": "ref.wav",
+            },
+            follow_redirects=False,
+        )
+        job_id = resp.headers["location"].split("/")[-1]
+        wait_job_complete(client, job_id)
+        panel = client.get(f"/jobs/{job_id}/panel")
+        assert panel.status_code == 286
+        assert 'id="job-spectrum" hx-swap-oob="innerHTML"' in panel.text
+        assert "data-spectrum-fetch" in panel.text or "data-spectrum-ready" in panel.text
+
+
+def test_job_spectrum_panel_fragment_uses_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fastapi.testclient import TestClient
+
+    work = tmp_path / "work"
+    refs = tmp_path / "refs"
+    work.mkdir()
+    refs.mkdir()
+    (refs / "ref.wav").write_bytes(b"x")
+    monkeypatch.setenv("REMASTERED_WORK_DIR", str(work))
+    monkeypatch.setenv("REMASTERED_WEB_REFERENCES_DIR", str(refs))
+    monkeypatch.setenv("REMASTERED_WEB_JOB_CREATE_MIN_INTERVAL_SECONDS", "0")
+    monkeypatch.setenv("REMASTERED_MAIL_MODE", "log")
+    monkeypatch.setenv(
+        "REMASTERED_JWT_SECRET",
+        "test-jwt-secret-key-at-least-32-bytes!!",
+    )
+    monkeypatch.setattr(
+        "remastered.web.app.media_exists",
+        lambda *args, **kwargs: True,
+    )
+    monkeypatch.setattr(
+        "remastered.web.limits.inspect_youtube_source",
+        lambda url: {"duration": 120, "filesize": 1000, "title": "Panel frag"},
+    )
+
+    from tests.worker_patches import install_fake_worker_pipeline
+
+    install_fake_worker_pipeline(monkeypatch, reference_path=refs / "ref.wav")
+    from remastered.config import resolve_settings
+    from remastered.web.app import fastapi_application
+    from remastered.web.db import JobStore
+
+    fake = {
+        "v": SPECTRUM_JSON_VERSION,
+        "f": [100.0, 1000.0],
+        "o": [0.0, 0.0],
+        "r": [1.0, 1.0],
+        "m": [2.0, 2.0],
+        "lu": [-23.0, -23.0, -23.0],
+    }
+
+    with TestClient(fastapi_application) as client:
+        client.get("/")
+        resp = client.post(
+            "/jobs",
+            data={
+                "youtube_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "reference_name": "ref.wav",
+            },
+            follow_redirects=False,
+        )
+        job_id = resp.headers["location"].split("/")[-1]
+        wait_job_complete(client, job_id)
+        JobStore(resolve_settings().work_dir / "remastered_jobs.db").update_job(
+            job_id,
+            spectrum_comparison_json=json.dumps(fake),
+        )
+        ok = client.get(f"/jobs/{job_id}/spectrum-panel")
+        assert ok.status_code == 200
+        assert "data-spectrum-ready" in ok.text
+        assert "spectrum-panel" in ok.text
+
+    with TestClient(fastapi_application) as stranger:
+        assert stranger.get(f"/jobs/{job_id}/spectrum-panel").status_code == 404

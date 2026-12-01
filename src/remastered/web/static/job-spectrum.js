@@ -402,5 +402,21 @@
     });
   }
 
-  document.querySelectorAll("[data-spectrum-panel]").forEach(initSpectrumPanel);
+  function initAllPanels(root) {
+    var scope = root || document;
+    scope.querySelectorAll("[data-spectrum-panel][data-spectrum-ready]").forEach(initSpectrumPanel);
+  }
+
+  window.RemasteredSpectrum = {
+    initPanel: initSpectrumPanel,
+    initAllPanels: initAllPanels,
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      initAllPanels(document);
+    });
+  } else {
+    initAllPanels(document);
+  }
 })();
