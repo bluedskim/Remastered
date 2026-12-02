@@ -358,6 +358,16 @@ html[lang="ko"] .brand-tagline {
   text-wrap: pretty;
 }
 
+html[lang="ko"] .job-reference-option,
+html[lang="ko"] .job-reference-option-value,
+html[lang="ko"] .job-reference-option-name,
+html[lang="ko"] .pipeline-step-label,
+html[lang="ko"] .job-error,
+html[lang="ko"] .privacy-body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 520px) {
   .site-header {
     flex-wrap: wrap;
@@ -635,7 +645,7 @@ html[lang="ko"] .brand-tagline {
 }
 
 .admin-feedback-email {
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .stereo-width-toggle {
@@ -1217,7 +1227,6 @@ button,
   max-width: 100%;
   overflow: hidden;
   overflow-wrap: anywhere;
-  word-break: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1369,7 +1378,6 @@ button,
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  word-break: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1390,7 +1398,6 @@ button,
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  word-break: break-word;
   white-space: normal;
 }
 
@@ -1414,7 +1421,6 @@ button,
   text-underline-offset: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .job-reference-options {
@@ -1433,7 +1439,6 @@ button,
   line-height: 1.5;
   padding-left: 0.2rem;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .job-reference-option-name {
@@ -1562,7 +1567,6 @@ button,
   background: rgba(0, 0, 0, 0.15);
   color: var(--text);
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .visually-hidden {
@@ -1646,7 +1650,6 @@ button,
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .ref-yt-preview-error {
@@ -1741,7 +1744,6 @@ button,
 .job-error {
   margin: 0 0 0.75rem;
   overflow-wrap: anywhere;
-  word-break: break-word;
   max-width: 100%;
 }
 
@@ -1760,7 +1762,6 @@ button,
   margin: 0 0 0.25rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  word-break: break-word;
   max-width: 100%;
 }
 
@@ -2143,7 +2144,6 @@ table.jobs td {
 
 .pipeline-step-label {
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .pipeline-queue-hint {
@@ -2256,7 +2256,6 @@ table.jobs td {
 .privacy-body {
   line-height: 1.55;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .spectrum-panel--pending .spectrum-panel__loading {

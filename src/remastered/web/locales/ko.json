@@ -220,7 +220,7 @@
   "error.tp_verify": "트루 피크 안전이 여러 번 시도 후에도 출력을 확인하지 못했어요. 다시 시도하거나 트루 피크 안전을 꺼 보세요.",
   "error.tp_measure": "리마스터 오디오의 트루 피크를 측정하지 못했어요. 다시 시도해 주세요.",
   "error.matchering": "마스터링에 실패했어요. 다시 시도하거나 다른 레퍼런스를 선택해 주세요.",
-  "error.source_download": "소스 다운로드에 실패했어요. YouTube 링크을 확인하고 다시 시도해 주세요.",
+  "error.source_download": "소스 다운로드에 실패했어요. YouTube 링크를 확인하고 다시 시도해 주세요.",
   "error.reference_download": "레퍼런스 다운로드에 실패했어요. 다시 시도하거나 다른 레퍼런스를 선택해 주세요.",
   "error.reference_file": "레퍼런스 파일이 없어요. 다시 업로드하거나 프리셋을 선택해 주세요.",
   "error.playback": "재생 파일 준비에 실패했어요. 다시 시도해 주세요.",
