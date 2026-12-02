@@ -15,7 +15,8 @@
       btn.disabled = true;
       btn.dataset.loading = "1";
       const prevText = btn.textContent;
-      btn.textContent = "Loading…";
+      btn.textContent =
+        typeof window.t === "function" ? window.t("common.loading") : "Loading…";
 
       const params = new URLSearchParams({
         before_created_at: createdAt,
@@ -59,7 +60,11 @@
           btn.disabled = false;
           delete btn.dataset.loading;
           btn.textContent = prevText;
-          window.alert("Could not load more jobs. Try again.");
+          window.alert(
+            typeof window.t === "function"
+              ? window.t("job.list.load_more_failed")
+              : "Could not load more jobs. Try again."
+          );
         });
     });
   }

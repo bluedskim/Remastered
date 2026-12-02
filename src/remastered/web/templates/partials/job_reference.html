@@ -1,5 +1,5 @@
-<div class="job-reference" aria-label="Reference track">
-  <span class="job-reference-key">Reference</span>
+<div class="job-reference" aria-label="{{ t('aria.reference_track') }}">
+  <span class="job-reference-key">{{ t('job.reference.label') }}</span>
   {% if job.reference_kind == "youtube" and job.reference_url %}
   <div class="job-reference-youtube">
     <span class="yt-thumb-slot ref-yt-thumb-slot" data-yt-thumb-slot>
@@ -18,7 +18,7 @@
       {% endif %}
     </span>
     <div class="job-reference-youtube-text">
-      <span class="ref-genre ref-genre--compact">{{ job.reference_genre }}</span>
+      <span class="ref-genre ref-genre--compact">{% if job.reference_genre == 'Reference' %}{{ t('reference.genre.badge') }}{% else %}{{ job.reference_genre }}{% endif %}</span>
       <a class="ref-title job-reference-link ref-yt-title" href="{{ job.reference_url }}" target="_blank" rel="noopener noreferrer">{{ job.reference_label }}</a>
       {% if job.reference_author %}
       <span class="ref-yt-channel muted small">{{ job.reference_author }}</span>
@@ -26,20 +26,20 @@
     </div>
   </div>
   {% else %}
-  <span class="ref-genre ref-genre--compact">{{ job.reference_genre }}</span>
+  <span class="ref-genre ref-genre--compact">{% if job.reference_genre == 'Reference' %}{{ t('reference.genre.badge') }}{% else %}{{ job.reference_genre }}{% endif %}</span>
   <span class="ref-title">{{ job.reference_label }}</span>
   {% endif %}
   <ul class="job-reference-options small">
     <li class="job-reference-option">
-      <span class="job-reference-option-name">Stereo width:</span>
+      <span class="job-reference-option-name">{{ t('job.reference.stereo_width') }}</span>
       <span class="job-reference-option-value">{{ job.stereo_width_label }}</span>
     </li>
     <li class="job-reference-option">
-      <span class="job-reference-option-name">True-peak safety:</span>
+      <span class="job-reference-option-name">{{ t('job.reference.tp_safety') }}</span>
       <span class="job-reference-option-value">{{ job.final_tp_protection_label }}</span>
     </li>
     <li class="job-reference-option">
-      <span class="job-reference-option-name">Source treble above reference cutoff:</span>
+      <span class="job-reference-option-name">{{ t('job.reference.treble_hold') }}</span>
       <span class="job-reference-option-value">{{ job.keep_source_treble_label }}</span>
     </li>
   </ul>

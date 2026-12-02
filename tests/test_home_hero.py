@@ -39,9 +39,14 @@ def test_home_rights_notice_collapsible(home_client: TestClient) -> None:
 
 
 def test_home_demo_player_hidden_without_samples(home_client: TestClient) -> None:
+    import re
+
     resp = home_client.get("/")
-    assert "Hear the difference" not in resp.text
-    assert "data-ab-compare" not in resp.text.split("My jobs")[0]
+    visible = re.sub(
+        r"<script[\s\S]*?</script>", " ", resp.text, flags=re.I
+    )
+    assert "Hear the difference" not in visible
+    assert "data-ab-compare" not in visible.split("My jobs")[0]
 
 
 def test_home_demo_player_renders_when_configured(

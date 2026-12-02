@@ -43,7 +43,9 @@
           }).then(function (data) {
             var msg =
               (data && data.detail) ||
-              "Could not save your feedback. Try again.";
+              (typeof window.t === "function"
+                ? window.t("feedback.save_failed")
+                : "Could not save your feedback. Try again.");
             throw new Error(msg);
           });
         }
@@ -53,11 +55,11 @@
         applyRating(root, data.rating == null ? null : Number(data.rating));
       })
       .catch(function (err) {
-        window.alert(
-          err && err.message
-            ? err.message
-            : "Could not save your feedback. Try again."
-        );
+        var fallback =
+          typeof window.t === "function"
+            ? window.t("feedback.save_failed")
+            : "Could not save your feedback. Try again.";
+        window.alert(err && err.message ? err.message : fallback);
       })
       .finally(function () {
         setInFlight(root, false);

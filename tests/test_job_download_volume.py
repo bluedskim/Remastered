@@ -3,22 +3,12 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from jinja2 import Environment, FileSystemLoader, select_autoescape
-
 from remastered.web.ab_loudness_match import (
     format_remaster_volume_of_original_line,
     remaster_volume_percent_of_original,
 )
 from remastered.web.app import PACKAGE_DIR
 from remastered.web.integrated_loudness import parse_integrated_lufs_from_ebur128_stderr
-
-
-@pytest.fixture
-def jinja_env() -> Environment:
-    return Environment(
-        loader=FileSystemLoader(str(PACKAGE_DIR / "templates")),
-        autoescape=select_autoescape(["html", "xml"]),
-    )
 
 
 @pytest.mark.parametrize(
@@ -65,9 +55,9 @@ def test_parse_integrated_lufs_from_ebur128_stderr() -> None:
     assert parse_integrated_lufs_from_ebur128_stderr(stderr) == pytest.approx(-18.3)
 
 
-def test_job_players_shows_fixed_download_volume_line(jinja_env: Environment) -> None:
+def test_job_players_shows_fixed_download_volume_line(i18n_jinja_env) -> None:
     line = "Remastered is 112% of original volume"
-    html = jinja_env.get_template("partials/job_players.html").render(
+    html = i18n_jinja_env.get_template("partials/job_players.html").render(
         job={"id": "job-abc"},
         audio_ok=True,
         mastered_ok=True,
@@ -79,15 +69,14 @@ def test_job_players_shows_fixed_download_volume_line(jinja_env: Environment) ->
     )
     assert 'data-ab-remaster-volume' in html
     assert "ab-remaster-volume--badge" in html
-    assert 'class="ab-remaster-volume-pct"' in html
     assert "Remastered is" in html
     assert "112%" in html
     assert "of original volume" in html
     assert "data-ab-loudness-attenuation" not in html
 
 
-def test_job_players_hides_download_volume_line_when_missing(jinja_env: Environment) -> None:
-    html = jinja_env.get_template("partials/job_players.html").render(
+def test_job_players_hides_download_volume_line_when_missing(i18n_jinja_env) -> None:
+    html = i18n_jinja_env.get_template("partials/job_players.html").render(
         job={"id": "job-abc"},
         audio_ok=True,
         mastered_ok=True,

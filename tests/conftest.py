@@ -5,6 +5,39 @@ import wave
 from pathlib import Path
 
 import pytest
+from starlette.requests import Request
+
+
+@pytest.fixture
+def i18n_jinja_env():
+    from remastered.web.app import templates
+
+    return templates.env
+
+
+@pytest.fixture(autouse=True)
+def _pin_test_locale_to_english(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("locale"):
+        yield
+        return
+
+    from remastered.web.locale import DEFAULT_LOCALE, LOCALE_COOKIE, SUPPORTED_LOCALES
+
+    def pinned_resolve_locale(req: Request) -> str:
+        raw = req.cookies.get(LOCALE_COOKIE)
+        if raw in SUPPORTED_LOCALES:
+            return raw
+        return DEFAULT_LOCALE
+
+    monkeypatch.setattr(
+        "remastered.web.locale.resolve_locale",
+        pinned_resolve_locale,
+    )
+    monkeypatch.setattr(
+        "remastered.web.locale_middleware.resolve_locale",
+        pinned_resolve_locale,
+    )
+    yield
 
 
 def write_sine_wav(path: Path, freq: float, duration: float = 3.0, sr: int = 44100) -> None:

@@ -94,9 +94,14 @@
         previewAuthor.hidden = !data.author_name;
       }
       if (previewDuration) {
-        previewDuration.textContent = data.duration_label
-          ? "Duration: " + data.duration_label
-          : "";
+        if (data.duration_label) {
+          previewDuration.textContent =
+            typeof window.t === "function"
+              ? window.t("youtube.duration_prefix", { label: data.duration_label })
+              : "Duration: " + data.duration_label;
+        } else {
+          previewDuration.textContent = "";
+        }
       }
     }
 
@@ -125,7 +130,11 @@
         return;
       }
 
-      previewImg.alt = metaTitle ? "Thumbnail for " + metaTitle : "";
+      previewImg.alt = metaTitle
+        ? typeof window.t === "function"
+          ? window.t("youtube.thumbnail_alt", { title: metaTitle })
+          : "Thumbnail for " + metaTitle
+        : "";
 
       function revealThumbIfReady() {
         if (previewImg.naturalWidth > 0) {

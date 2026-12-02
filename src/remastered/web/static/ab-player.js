@@ -198,7 +198,14 @@
     function setPlayIcon(wantsPlay) {
       if (!playBtn) return;
       playBtn.textContent = wantsPlay ? "❚❚" : "▶";
-      playBtn.setAttribute("aria-label", wantsPlay ? "Pause" : "Play");
+      if (typeof window.t === "function") {
+        playBtn.setAttribute(
+          "aria-label",
+          wantsPlay ? window.t("aria.pause") : window.t("aria.play")
+        );
+      } else {
+        playBtn.setAttribute("aria-label", wantsPlay ? "Pause" : "Play");
+      }
     }
 
     function setBufferingUi(on) {

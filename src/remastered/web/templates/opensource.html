@@ -1,44 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Open source — Remastered{% endblock %}
+{% block title %}{{ t('opensource.title_page') }}{% endblock %}
 {% block content %}
 <section class="card">
-  <h1 class="section-title">Open source</h1>
-  <p class="muted small">Last updated: {{ opensource_updated }}</p>
+  <h1 class="section-title">{{ t('opensource.heading') }}</h1>
+  <p class="muted small">{{ t('opensource.updated', date=opensource_updated) }}</p>
   <div class="privacy-body">
-    <p>
-      Remastered is built on open-source software. We are grateful to the projects and
-      communities below.
-    </p>
-    <p>
-      <strong>Remastered</strong> itself is released under the
-      <a href="https://opensource.org/license/mit" rel="noopener noreferrer">MIT License</a>.
-      The mastering pipeline includes
-      <a href="https://github.com/sergree/matchering" rel="noopener noreferrer">matchering</a>
-      (GPLv3); if you deploy or redistribute Remastered, please respect that license.
-    </p>
+    <p>{{ t('opensource.intro') }}</p>
+    <p>{{ t('opensource.remastered_license') }}</p>
 
-    <h2 class="section-title small">Core / pipeline</h2>
+    <h2 class="section-title small">{{ t('opensource.section.core') }}</h2>
     <ul>
       <li>
         <a href="https://github.com/sergree/matchering" rel="noopener noreferrer">matchering</a>
-        — reference-based audio mastering (GPLv3)
+        — {{ t('opensource.item.matchering').split(' — ', 1)[-1] }} (GPLv3)
       </li>
       <li>
         <a href="https://github.com/yt-dlp/yt-dlp" rel="noopener noreferrer">yt-dlp</a>
-        — YouTube audio download
+        — {{ t('opensource.item.ytdlp').split(' — ', 1)[-1] }}
       </li>
       <li>
         <a href="https://ffmpeg.org/" rel="noopener noreferrer">ffmpeg</a>
-        — encode, decode, and render audio
+        — {{ t('opensource.item.ffmpeg').split(' — ', 1)[-1] }}
       </li>
       <li>
-        <strong>libsndfile</strong> — audio file I/O (system dependency in Docker images)
+        <strong>libsndfile</strong>
+        — {{ t('opensource.item.libsndfile').split(' — ', 1)[-1] }}
       </li>
     </ul>
 
-    <h2 class="section-title small">App / web stack</h2>
+    <h2 class="section-title small">{{ t('opensource.section.app') }}</h2>
     <ul>
-      <li>Click, FastAPI, Uvicorn, Jinja2, Pydantic / pydantic-settings</li>
+      <li>{{ t('opensource.item.click') }}, {{ t('opensource.item.fastapi') }}, {{ t('opensource.item.uvicorn') }}, {{ t('opensource.item.jinja2') }}, Pydantic / pydantic-settings</li>
       <li>
         google-api-python-client, google-auth-httplib2, google-auth-oauthlib
         (YouTube upload CLI)
@@ -50,7 +42,7 @@
       <li>Hatchling (build)</li>
       <li>
         <a href="https://htmx.org/" rel="noopener noreferrer">htmx</a>
-        (loaded from unpkg in the site template)
+        — {{ t('opensource.item.htmx').split(' — ', 1)[-1] }}
       </li>
       <li>
         <a href="https://github.com/orioncactus/pretendard" rel="noopener noreferrer">Pretendard</a>
@@ -58,6 +50,6 @@
       </li>
     </ul>
   </div>
-  <p class="small"><a href="/">← Back to home</a></p>
+  <p class="small"><a href="/">{{ t('opensource.back') }}</a></p>
 </section>
 {% endblock %}

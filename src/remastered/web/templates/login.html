@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Log in · Remastered{% endblock %}
+{% block title %}{{ t('auth.login.title_page') }}{% endblock %}
 {% block content %}
 <section class="card auth-card">
-  <h1 class="card-title">Log in</h1>
+  <h1 class="card-title">{{ t('auth.login.heading') }}</h1>
   {% if error %}
   <p class="form-error" role="alert">{{ error }}</p>
   {% endif %}
@@ -11,16 +11,16 @@
     <input type="hidden" name="next" value="{{ next }}" />
     {% endif %}
     <label class="field">
-      <span class="field-label">Email</span>
+      <span class="field-label">{{ t('auth.login.email') }}</span>
       <input type="email" name="login_id" required autocomplete="email"
-             value="{{ login_id | default('') }}" placeholder="you@example.com" />
+             value="{{ login_id | default('') }}" placeholder="{{ t('auth.login.email_placeholder') }}" />
     </label>
     <label class="field">
-      <span class="field-label">Password</span>
+      <span class="field-label">{{ t('auth.login.password') }}</span>
       <input type="password" name="password" required autocomplete="current-password" minlength="8" />
     </label>
-    <button type="submit" class="btn btn-gradient btn-xl">Log in</button>
+    <button type="submit" class="btn btn-gradient btn-xl">{{ t('auth.login.heading') }}</button>
   </form>
-  <p class="auth-switch muted small">No account? <a href="{{ signup_href | default('/signup') }}">Sign up</a></p>
+  <p class="auth-switch muted small">{{ t('auth.login.no_account') }} <a href="{{ signup_href | default('/signup') }}">{{ t('nav.signup') }}</a></p>
 </section>
 {% endblock %}

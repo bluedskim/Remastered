@@ -1,28 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Remastered — Home{% endblock %}
+{% block title %}{{ t('home.title') }}{% endblock %}
 {% block noscript %}
-  <h1>Make old, quiet songs sound loud and clear</h1>
-  <p>Paste a YouTube link — we remaster it to modern loudness and let you compare before and after.</p>
+  <h1>{{ t('home.hero.title') }}</h1>
+  <p>{{ t('home.hero.lead') }}</p>
 {% endblock %}
 {% block content %}
 <section class="card card-hero card-glow">
   <div class="hero-copy">
-    <h1 class="hero-title">Make old, quiet songs sound loud and clear</h1>
+    <h1 class="hero-title">{{ t('home.hero.title') }}</h1>
     <p class="hero-lead muted">
-      Paste a YouTube link — we remaster it to modern loudness and let you compare before and after.
+      {{ t('home.hero.lead') }}
     </p>
   </div>
 
+  {% if home_demo_samples %}
   {% include "partials/home_demo_player.html" %}
+  {% endif %}
 
-  <h2 class="section-title" id="new-job-heading">New job</h2>
+  <h2 class="section-title" id="new-job-heading">{{ t('job.new.heading') }}</h2>
   <div id="retry-form-notice" class="retry-form-notice" hidden role="status"></div>
   <form id="create-job-form" method="post" action="/jobs" enctype="multipart/form-data" class="job-form" aria-labelledby="new-job-heading">
     <div class="field">
-      <label for="youtube_url">YouTube URL</label>
+      <label for="youtube_url">{{ t('form.youtube_url.label') }}</label>
       <div class="url-input-wrap">
-        <input class="input-lg url-input-field" type="url" id="youtube_url" name="youtube_url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off" required />
-        <button type="button" class="url-input-clear" id="youtube_url-clear" aria-label="Clear URL" hidden>×</button>
+        <input class="input-lg url-input-field" type="url" id="youtube_url" name="youtube_url" placeholder="{{ t('form.youtube_url.placeholder') }}" autocomplete="off" required />
+        <button type="button" class="url-input-clear" id="youtube_url-clear" aria-label="{{ t('aria.clear_url') }}" hidden>×</button>
       </div>
       <div id="source-youtube-preview" class="ref-yt-preview" hidden>
         <div class="ref-yt-preview-media">
@@ -43,33 +45,33 @@
         </div>
       </div>
       <p id="source-yt-preview-error" class="ref-yt-preview-error small muted" hidden>
-        Couldn't load video info
+        {{ t('youtube.preview_error') }}
       </p>
       <p id="source-duration-warning" class="source-duration-warning small" hidden role="alert">
-        This video is longer than {{ limits.max_source_duration_seconds // 60 }} minutes
+        {{ t('form.source_duration_warning', minutes=limits.max_source_duration_seconds // 60) }}
       </p>
     </div>
 
     <div class="field ref-source-field">
-      <span class="field-label" id="ref-source-label">Reference track</span>
-      <span class="field-hint small muted" id="ref-source-hint">(the sound you want to match)</span>
+      <span class="field-label" id="ref-source-label">{{ t('form.reference_track.label') }}</span>
+      <span class="field-hint small muted" id="ref-source-hint">{{ t('form.reference_track.hint') }}</span>
       <input type="hidden" name="reference_source" id="reference_source_mode" value="preset" />
       <div class="ref-source-frame">
         <div class="ref-source-tabs" role="tablist" aria-labelledby="ref-source-label">
-          <button type="button" class="ref-source-tab" role="tab" id="ref-tab-preset" aria-selected="true" aria-controls="ref-panel-preset" data-ref-mode="preset">Preset</button>
-          <button type="button" class="ref-source-tab" role="tab" id="ref-tab-youtube" aria-selected="false" aria-controls="ref-panel-youtube" data-ref-mode="youtube" tabindex="-1">YouTube URL</button>
-          <button type="button" class="ref-source-tab" role="tab" id="ref-tab-upload" aria-selected="false" aria-controls="ref-panel-upload" data-ref-mode="upload" tabindex="-1">Upload file</button>
+          <button type="button" class="ref-source-tab" role="tab" id="ref-tab-preset" aria-selected="true" aria-controls="ref-panel-preset" data-ref-mode="preset">{{ t('form.ref_tab.preset') }}</button>
+          <button type="button" class="ref-source-tab" role="tab" id="ref-tab-youtube" aria-selected="false" aria-controls="ref-panel-youtube" data-ref-mode="youtube" tabindex="-1">{{ t('form.ref_tab.youtube') }}</button>
+          <button type="button" class="ref-source-tab" role="tab" id="ref-tab-upload" aria-selected="false" aria-controls="ref-panel-upload" data-ref-mode="upload" tabindex="-1">{{ t('form.ref_tab.upload') }}</button>
         </div>
 
         <div class="ref-source-panels">
       <div class="ref-source-panel" id="ref-panel-preset" role="tabpanel" aria-labelledby="ref-tab-preset">
         {% if reference_options %}
-        <label class="visually-hidden" for="reference_preset_select">Choose preset reference</label>
+        <label class="visually-hidden" for="reference_preset_select">{{ t('form.ref_preset.choose') }}</label>
         <select
           id="reference_preset_select"
           class="ref-preset-select input-lg"
           name="reference_name"
-          aria-label="Choose preset reference"
+          aria-label="{{ t('form.ref_preset.choose') }}"
         >
           {% for opt in reference_options %}
           <option
@@ -78,30 +80,30 @@
             data-ref-label="{{ opt.label | e }}"
             {% if loop.first %}selected{% endif %}
           >
-            {{ opt.genre | upper }} — {{ opt.label }}
+            {% if opt.genre == 'Reference' %}{{ t('reference.genre.badge') }}{% else %}{{ opt.genre | upper }}{% endif %} — {{ opt.label }}
           </option>
           {% endfor %}
         </select>
         {% else %}
-        <p class="muted small">No preset references available. Use YouTube URL or upload a file.</p>
+        <p class="muted small">{{ t('form.ref_preset.empty') }}</p>
         <input type="hidden" name="reference_name" value="" data-ref-label="" />
         {% endif %}
         <input type="hidden" name="reference_library" id="reference_library" value="{% if reference_options %}{{ reference_options[0].source }}{% else %}shared{% endif %}" />
       </div>
 
       <div class="ref-source-panel" id="ref-panel-youtube" role="tabpanel" aria-labelledby="ref-tab-youtube" hidden>
-        <label class="visually-hidden" for="reference_youtube_url">Reference YouTube URL</label>
+        <label class="visually-hidden" for="reference_youtube_url">{{ t('form.ref_tab.youtube') }}</label>
         <div class="url-input-wrap">
           <input
             class="input-lg url-input-field"
             type="url"
             id="reference_youtube_url"
             name="reference_youtube_url"
-            placeholder="https://www.youtube.com/watch?v=..."
+            placeholder="{{ t('form.youtube_url.placeholder') }}"
             autocomplete="off"
             disabled
           />
-          <button type="button" class="url-input-clear" id="reference_youtube_url-clear" aria-label="Clear URL" hidden disabled>×</button>
+          <button type="button" class="url-input-clear" id="reference_youtube_url-clear" aria-label="{{ t('aria.clear_url') }}" hidden disabled>×</button>
         </div>
         <input type="hidden" name="reference_youtube_title" id="reference_youtube_title" value="" />
         <div id="ref-youtube-preview" class="ref-yt-preview" hidden>
@@ -123,12 +125,12 @@
           </div>
         </div>
         <p id="ref-yt-preview-error" class="ref-yt-preview-error small muted" hidden>
-          Couldn't load video info
+          {{ t('youtube.preview_error') }}
         </p>
       </div>
 
       <div class="ref-source-panel" id="ref-panel-upload" role="tabpanel" aria-labelledby="ref-tab-upload" hidden>
-        <label for="reference_upload">Reference audio file</label>
+        <label for="reference_upload">{{ t('form.ref_upload.label') }}</label>
         <input type="file" id="reference_upload" name="reference_upload" accept=".wav,.flac,.mp3,.aiff,.aif" disabled />
         <input type="hidden" name="reference_saved_upload" id="reference_saved_upload" value="" />
         <input type="hidden" name="reference_from_job_id" id="reference_from_job_id" value="" />
@@ -138,25 +140,24 @@
       </div>
 
       <p class="ref-source-summary small" id="ref-source-summary" aria-live="polite">
-        Reference: {% if reference_options %}{{ reference_options[0].label }} (preset){% else %}— (preset){% endif %}
+        {% if reference_options %}{{ t('ref.summary.preset', label=reference_options[0].label) }}{% else %}{{ t('ref.summary.preset_empty') }}{% endif %}
       </p>
     </div>
 
     <div class="field field-stereo-width">
-      <span class="field-label" id="stereo-width-label">Stereo width</span>
+      <span class="field-label" id="stereo-width-label">{{ t('form.stereo_width.label') }}</span>
       <div class="stereo-width-toggle" role="radiogroup" aria-labelledby="stereo-width-label">
         <label class="stereo-width-option">
           <input type="radio" name="stereo_width_mode" value="follow_reference" checked />
-          <span class="stereo-width-option-label">Open toward reference width (default)</span>
+          <span class="stereo-width-option-label">{{ t('form.stereo_width.follow_reference') }}</span>
         </label>
         <label class="stereo-width-option">
           <input type="radio" name="stereo_width_mode" value="preserve" />
-          <span class="stereo-width-option-label">Preserve original width</span>
+          <span class="stereo-width-option-label">{{ t('form.stereo_width.preserve') }}</span>
         </label>
       </div>
       <p class="small muted hint" id="stereo-width-hint">
-        If your source is narrower than the reference, we widen the result up to the reference width.
-        We do not narrow a source that is already wider than the reference.
+        {{ t('form.stereo_width.hint') }}
       </p>
     </div>
 
@@ -164,10 +165,10 @@
       <input type="hidden" name="final_tp_protection" id="final_tp_protection" value="on" />
       <label class="checkbox-label">
         <input type="checkbox" id="final_tp_protection_toggle" checked />
-        <span>True-peak safety (lower level only; reduces overall loudness)</span>
+        <span>{{ t('form.tp_safety.label') }}</span>
       </label>
       <p class="small muted hint">
-        Off uses the raw matchered output (legacy). Does not repair existing distortion.
+        {{ t('form.tp_safety.hint') }}
       </p>
     </div>
 
@@ -180,17 +181,15 @@
       />
       <label class="checkbox-label">
         <input type="checkbox" id="keep_source_treble_above_reference_cutoff_toggle" checked />
-        <span>Keep source treble above reference cutoff</span>
+        <span>{{ t('form.treble_hold.label') }}</span>
       </label>
       <p class="small muted hint">
-        When the reference loses high frequencies (typical of YouTube), we still match below
-        that range but leave your source&apos;s air above it unchanged. Turn off to match the
-        reference treble fully.
+        {{ t('form.treble_hold.hint') }}
       </p>
     </div>
 
     <p class="limits-hint small muted">
-      Source up to {{ limits.max_source_duration_seconds // 60 }} min · {{ limits.max_source_bytes // (1024*1024) }}MB
+      {{ t('form.limits_hint', minutes=limits.max_source_duration_seconds // 60, mb=limits.max_source_bytes // (1024*1024)) }}
     </p>
 
     <details class="notice-box notice-box--compact">
@@ -202,14 +201,14 @@
       </ul>
     </details>
 
-    <button type="submit" class="btn btn-gradient btn-xl" id="create-job-submit">Start job</button>
+    <button type="submit" class="btn btn-gradient btn-xl" id="create-job-submit">{{ t('job.create.submit') }}</button>
   </form>
 </section>
 
 <section class="card">
-  <h2 class="section-title">My jobs</h2>
+  <h2 class="section-title">{{ t('job.list.heading') }}</h2>
   {% if not jobs %}
-  <p class="muted empty-state">No jobs yet. Start your first one above.</p>
+  <p class="muted empty-state">{{ t('job.list.empty') }}</p>
   {% else %}
   <ul class="job-list">
     {% include "partials/job_list_items.html" %}
@@ -222,7 +221,7 @@
       id="job-list-more-btn"
       data-before-created-at="{{ jobs_next_cursor.created_at }}"
       data-before-id="{{ jobs_next_cursor.id }}"
-    >Show more</button>
+    >{{ t('job.list.show_more') }}</button>
   </p>
   {% endif %}
   {% endif %}
@@ -241,6 +240,7 @@
 <script>
 (function () {
   const IS_SIGNED_IN = {{ "true" if auth_user else "false" }};
+  const tr = typeof window.t === "function" ? window.t : (k) => k;
   const SERVER_REFERENCE_PREFS = {{ reference_prefs | tojson }} || {};
   const form = document.getElementById("create-job-form");
   const finalTpHidden = document.getElementById("final_tp_protection");
@@ -329,25 +329,25 @@
 
   function presetSummary() {
     const opt = selectedPresetOption();
-    if (!opt) return "Reference: — (preset)";
+    if (!opt) return tr("ref.summary.preset_empty");
     const label = opt.getAttribute("data-ref-label") || opt.value || "—";
-    return "Reference: " + label + " (preset)";
+    return tr("ref.summary.preset", { label: label });
   }
 
   function youtubeSummary() {
-    if (youtubeMetaTitle) return "Reference: " + youtubeMetaTitle + " (YouTube URL)";
+    if (youtubeMetaTitle) return tr("ref.summary.youtube_title", { title: youtubeMetaTitle });
     const raw = (youtubeInput && youtubeInput.value || "").trim();
-    if (!raw) return "Reference: YouTube URL";
+    if (!raw) return tr("ref.summary.youtube_empty");
     const id = window.extractYoutubeVideoId ? window.extractYoutubeVideoId(raw) : "";
-    if (id) return "Reference: " + id + " (YouTube URL)";
-    return "Reference: " + raw + " (YouTube URL)";
+    if (id) return tr("ref.summary.youtube_id", { id: id });
+    return tr("ref.summary.youtube_raw", { url: raw });
   }
 
   function uploadSummary() {
     const file = uploadInput && uploadInput.files && uploadInput.files[0];
-    if (file) return "Reference: " + file.name + " (upload)";
-    if (savedUploadFilename) return "Reference: " + savedUploadFilename + " (upload)";
-    return "Reference: choose a file";
+    if (file) return tr("ref.summary.upload_file", { filename: file.name });
+    if (savedUploadFilename) return tr("ref.summary.upload_saved", { filename: savedUploadFilename });
+    return tr("ref.summary.upload_choose");
   }
 
   function syncSavedUploadFields() {
@@ -359,8 +359,7 @@
     } else if (savedUploadFilename && savedUploadInput) {
       savedUploadInput.value = savedUploadFilename;
       if (savedUploadHint) {
-        savedUploadHint.textContent =
-          "Using your saved reference file. Choose a new file to replace it.";
+        savedUploadHint.textContent = tr("ref.saved_upload_hint");
         savedUploadHint.removeAttribute("hidden");
       }
     } else {
@@ -748,7 +747,7 @@
     const el = document.getElementById("retry-form-notice");
     if (!el || !warnings || !warnings.length) return;
     el.innerHTML =
-      "<strong>Some settings could not be restored.</strong><ul>" +
+      "<strong>" + tr("retry.warnings.heading") + "</strong><ul>" +
       warnings.map(function (w) {
         return "<li>" + w + "</li>";
       }).join("") +
@@ -854,8 +853,7 @@
         restoreFromStorage();
         const el = document.getElementById("retry-form-notice");
         if (el) {
-          el.textContent =
-            "Could not load settings from that job. Using your saved defaults.";
+          el.textContent = tr("retry.load_failed");
           el.removeAttribute("hidden");
         }
       });
@@ -904,7 +902,7 @@
     submitted = true;
     btn.disabled = true;
     btn.classList.add("is-loading");
-    btn.textContent = "Working…";
+    btn.textContent = tr("job.create.working");
   });
 })();
 </script>

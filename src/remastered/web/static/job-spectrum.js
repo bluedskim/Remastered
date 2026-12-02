@@ -145,7 +145,11 @@
   function remasteredVsOriginalLine(data) {
     if (!data.lu || data.lu.length !== 3) return null;
     var delta = data.lu[2] - data.lu[0];
-    return "Remastered is " + formatLevelDeltaDb(delta) + " dB vs original";
+    var deltaStr = formatLevelDeltaDb(delta);
+    if (typeof window.t === "function") {
+      return window.t("spectrum.level.vs_original", { delta: deltaStr });
+    }
+    return "Remastered is " + deltaStr + " dB vs original";
   }
 
   function polylinePoints(freqs, dbs, plotW, plotH, padL, padT, yMin, yMax, fMin, fMax) {
@@ -328,15 +332,24 @@
         }
         var hz = freqs[idx];
         var labelHz = hz >= 1000 ? (hz / 1000).toFixed(1) + " kHz" : Math.round(hz) + " Hz";
-        tooltipEl.textContent =
-          labelHz +
-          " · Original " +
-          seriesData.o[idx].toFixed(1) +
-          " dB · Reference " +
-          seriesData.r[idx].toFixed(1) +
-          " dB · Remastered " +
-          seriesData.m[idx].toFixed(1) +
-          " dB";
+        if (typeof window.t === "function") {
+          tooltipEl.textContent = window.t("spectrum.tooltip.template", {
+            freq: labelHz,
+            o: seriesData.o[idx].toFixed(1),
+            r: seriesData.r[idx].toFixed(1),
+            m: seriesData.m[idx].toFixed(1),
+          });
+        } else {
+          tooltipEl.textContent =
+            labelHz +
+            " · Original " +
+            seriesData.o[idx].toFixed(1) +
+            " dB · Reference " +
+            seriesData.r[idx].toFixed(1) +
+            " dB · Remastered " +
+            seriesData.m[idx].toFixed(1) +
+            " dB";
+        }
         tooltipEl.hidden = false;
       }
       overlay.addEventListener("mousemove", showTip);
@@ -360,7 +373,12 @@
       }
     });
     if (captionEl) {
-      if (mode === "actual") {
+      if (typeof window.t === "function") {
+        captionEl.textContent =
+          mode === "actual"
+            ? window.t("spectrum.caption.actual")
+            : window.t("spectrum.caption.tone");
+      } else if (mode === "actual") {
         captionEl.textContent =
           "Actual level: each curve includes its real loudness. Tone (matched) view aligns loudness for shape only.";
       } else {

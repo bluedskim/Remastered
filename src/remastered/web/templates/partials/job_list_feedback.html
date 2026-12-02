@@ -5,15 +5,15 @@
   data-job-id="{{ job.id }}"
   data-user-rating="{{ job.feedback_user_rating }}"
 >
-  <div class="job-feedback-buttons" role="group" aria-label="Your rating for this result">
+  <div class="job-feedback-buttons" role="group" aria-label="{{ t('aria.rate_your_result') }}">
     {% if job.feedback_user_rating == 1 %}
     <button
       type="button"
       class="job-feedback-btn job-feedback-btn--sm job-feedback-btn--active"
       data-feedback-rating="1"
       aria-pressed="true"
-      aria-label="Thumbs up"
-      title="Sounds good"
+      aria-label="{{ t('aria.thumbs_up') }}"
+      title="{{ t('title.sounds_good') }}"
     >👍</button>
     {% elif job.feedback_user_rating == -1 %}
     <button
@@ -21,8 +21,8 @@
       class="job-feedback-btn job-feedback-btn--sm job-feedback-btn--active"
       data-feedback-rating="-1"
       aria-pressed="true"
-      aria-label="Thumbs down"
-      title="Not satisfied"
+      aria-label="{{ t('aria.thumbs_down') }}"
+      title="{{ t('title.not_satisfied') }}"
     >👎</button>
     {% endif %}
   </div>

@@ -111,15 +111,70 @@ a:hover {
   max-width: 100%;
 }
 
+.site-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding-top: 0.35rem;
+}
+
+.locale-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 auto;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.locale-choice,
+.locale-current,
+.locale-sep {
+  font: inherit;
+  color: var(--muted);
+}
+
+.locale-choice {
+  background: none;
+  border: none;
+  padding: 0.15rem 0.2rem;
+  margin: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.locale-choice:hover {
+  color: var(--text);
+}
+
+.locale-current {
+  font-weight: 600;
+  color: var(--text);
+  padding: 0.15rem 0.2rem;
+}
+
+.locale-sep {
+  opacity: 0.55;
+  user-select: none;
+}
+
 .site-auth {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem 0.65rem;
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   max-width: 100%;
-  padding-top: 0.35rem;
 }
 
 .auth-link {
@@ -142,10 +197,12 @@ a:hover {
   font-weight: 600;
   color: var(--text);
   min-width: 0;
-  max-width: 100%;
+  max-width: 11rem;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: right;
 }
 
 .auth-logout-form {
@@ -289,6 +346,26 @@ a:hover {
   font-size: 0.82rem;
   color: var(--muted);
   font-weight: 500;
+  text-wrap: balance;
+}
+
+html[lang="ko"] body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[lang="ko"] .brand-tagline {
+  text-wrap: pretty;
+}
+
+html[lang="ko"] .job-reference-option,
+html[lang="ko"] .job-reference-option-value,
+html[lang="ko"] .job-reference-option-name,
+html[lang="ko"] .pipeline-step-label,
+html[lang="ko"] .job-error,
+html[lang="ko"] .privacy-body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 520px) {
@@ -305,15 +382,25 @@ a:hover {
     display: none;
   }
 
-  .site-auth {
+  .site-header-actions {
     flex: 1 1 100%;
     width: 100%;
     max-width: 100%;
     padding-top: 0;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .site-auth {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 100%;
+    justify-content: flex-end;
   }
 
   .auth-email {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
+    max-width: 8.5rem;
     text-align: right;
   }
 
@@ -558,7 +645,7 @@ a:hover {
 }
 
 .admin-feedback-email {
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 .stereo-width-toggle {
@@ -704,6 +791,13 @@ select {
   flex: 1;
   min-width: 0;
   padding-right: 3.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[lang="ko"] .url-input-field::placeholder {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .url-input-clear {
@@ -1133,7 +1227,6 @@ button,
   max-width: 100%;
   overflow: hidden;
   overflow-wrap: anywhere;
-  word-break: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1285,7 +1378,6 @@ button,
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  word-break: break-word;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1306,7 +1398,6 @@ button,
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
-  word-break: break-word;
   white-space: normal;
 }
 
@@ -1330,7 +1421,6 @@ button,
   text-underline-offset: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .job-reference-options {
@@ -1349,7 +1439,6 @@ button,
   line-height: 1.5;
   padding-left: 0.2rem;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .job-reference-option-name {
@@ -1478,7 +1567,6 @@ button,
   background: rgba(0, 0, 0, 0.15);
   color: var(--text);
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .visually-hidden {
@@ -1562,7 +1650,6 @@ button,
   -webkit-box-orient: vertical;
   overflow: hidden;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .ref-yt-preview-error {
@@ -1657,7 +1744,6 @@ button,
 .job-error {
   margin: 0 0 0.75rem;
   overflow-wrap: anywhere;
-  word-break: break-word;
   max-width: 100%;
 }
 
@@ -1676,7 +1762,6 @@ button,
   margin: 0 0 0.25rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  word-break: break-word;
   max-width: 100%;
 }
 
@@ -2059,7 +2144,6 @@ table.jobs td {
 
 .pipeline-step-label {
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .pipeline-queue-hint {
@@ -2172,7 +2256,6 @@ table.jobs td {
 .privacy-body {
   line-height: 1.55;
   overflow-wrap: anywhere;
-  word-break: break-word;
 }
 
 .spectrum-panel--pending .spectrum-panel__loading {

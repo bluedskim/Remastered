@@ -2,7 +2,7 @@
 {% block title %}{{ job_display_title(job) }} — Remastered{% endblock %}
 {% block content %}
 <nav class="breadcrumb job-detail-nav">
-  <a href="/">← Back to list</a>
+  <a href="/">{{ t('job.detail.back') }}</a>
   <div class="job-detail-actions" id="job-detail-actions">
     {% include "partials/job_detail_actions.html" %}
   </div>

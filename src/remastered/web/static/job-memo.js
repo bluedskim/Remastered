@@ -12,7 +12,10 @@
     var counter = root.querySelector("[data-job-memo-counter]");
     if (!input || !counter) return;
     var len = codePointLength(input.value);
-    counter.textContent = len + " / " + MAX_LEN;
+    counter.textContent =
+      typeof window.t === "function"
+        ? window.t("memo.counter", { n: len })
+        : len + " / " + MAX_LEN;
     if (len > MAX_LEN) {
       counter.classList.add("job-memo-counter--over");
     } else {
@@ -40,7 +43,11 @@
     var input = root.querySelector("[data-job-memo-input]");
     if (btn) {
       btn.disabled = !!saving;
-      btn.textContent = saving ? "Saving…" : "Save";
+      if (typeof window.t === "function") {
+        btn.textContent = saving ? window.t("memo.saving") : window.t("memo.save");
+      } else {
+        btn.textContent = saving ? "Saving…" : "Save";
+      }
     }
     if (input) input.disabled = !!saving;
     root.dataset.memoInFlight = saving ? "1" : "";
@@ -54,7 +61,13 @@
 
     var value = input.value;
     if (codePointLength(value) > MAX_LEN) {
-      setStatus(root, "Memo must be at most 100 characters.", true);
+      setStatus(
+        root,
+        typeof window.t === "function"
+          ? window.t("memo.too_long")
+          : "Memo must be at most 100 characters.",
+        true
+      );
       return;
     }
 
@@ -76,7 +89,10 @@
             return {};
           }).then(function (data) {
             var msg =
-              (data && data.detail) || "Could not save your memo. Try again.";
+              (data && data.detail) ||
+              (typeof window.t === "function"
+                ? window.t("memo.save_failed")
+                : "Could not save your memo. Try again.");
             throw new Error(msg);
           });
         }
@@ -86,13 +102,19 @@
         var saved = data.memo == null ? "" : String(data.memo);
         input.value = saved;
         updateCounter(root);
-        setStatus(root, "Memo saved.", false);
+        setStatus(
+          root,
+          typeof window.t === "function" ? window.t("memo.saved") : "Memo saved.",
+          false
+        );
       })
       .catch(function (err) {
         setStatus(
           root,
           err && err.message
             ? err.message
+            : typeof window.t === "function"
+            ? window.t("memo.save_failed")
             : "Could not save your memo. Try again.",
           true
         );

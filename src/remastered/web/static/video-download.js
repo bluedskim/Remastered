@@ -46,14 +46,26 @@
     return true;
   }
 
+  function tr(key, params) {
+    return typeof window.t === "function" ? window.t(key, params) : null;
+  }
+
+  function videoPreparing() {
+    return tr("video.preparing") || "Preparing video…";
+  }
+
+  function downloadVideoLabel() {
+    return tr("player.download.video") || "Download video";
+  }
+
   function messageForPollFailure(resp, body) {
     if (resp.status === 401) {
-      return "Please sign in again to download the video.";
+      return tr("video.sign_in_again") || "Please sign in again to download the video.";
     }
     if (body && isUserFriendlyDetail(body.detail)) {
       return body.detail.trim();
     }
-    return "Could not check video status. Please try again.";
+    return tr("video.status_check_failed") || "Could not check video status. Please try again.";
   }
 
   function pollStatus(jobId, button, filename, consecutiveFailures) {
@@ -84,7 +96,7 @@
       })
       .then(function (data) {
         if (data.status === "building") {
-          setStatus(button, "Preparing video…", false);
+          setStatus(button, videoPreparing(), false);
           return new Promise(function (resolve) {
             setTimeout(function () {
               resolve(pollStatus(jobId, button, filename, 0));
@@ -98,11 +110,11 @@
             data.download_filename || filename
           );
           button.disabled = false;
-          button.textContent = "Download video";
+          button.textContent = downloadVideoLabel();
           return;
         }
         if (data.status === "failed") {
-          throw new Error(data.error || "Video preparation failed.");
+          throw new Error(data.error || tr("video.prepare_failed") || "Video preparation failed.");
         }
         setStatus(button, "Preparing video…", false);
         return new Promise(function (resolve) {
@@ -119,8 +131,8 @@
     if (!jobId) return;
     var filename = button.getAttribute("data-download-filename") || "";
     button.disabled = true;
-    button.textContent = "Preparing video…";
-    setStatus(button, "Preparing video…", false);
+    button.textContent = videoPreparing();
+    setStatus(button, videoPreparing(), false);
 
     fetch("/api/jobs/" + encodeURIComponent(jobId) + "/video-download", {
       method: "POST",
@@ -130,8 +142,9 @@
       .then(function (resp) {
         return resp.json().then(function (body) {
           if (!resp.ok) {
-            var detail = body && body.detail ? body.detail : "Could not start video download.";
-            throw new Error(typeof detail === "string" ? detail : "Could not start video download.");
+            var fallback = tr("video.start_failed") || "Could not start video download.";
+            var detail = body && body.detail ? body.detail : fallback;
+            throw new Error(typeof detail === "string" ? detail : fallback);
           }
           return body;
         });
@@ -144,7 +157,7 @@
             data.download_filename || filename
           );
           button.disabled = false;
-          button.textContent = "Download video";
+          button.textContent = downloadVideoLabel();
           return;
         }
         return pollStatus(jobId, button, filename, 0);
@@ -152,7 +165,7 @@
       .catch(function (err) {
         button.disabled = false;
         button.textContent = "Download video";
-        setStatus(button, err.message || "Video preparation failed.", true);
+        setStatus(button, err.message || tr("video.prepare_failed") || "Video preparation failed.", true);
       });
   }
 

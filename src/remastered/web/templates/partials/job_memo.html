@@ -4,20 +4,20 @@
   data-job-memo
   data-job-id="{{ job.id }}"
 >
-  <label class="field-label" for="job-memo-input">Memo</label>
-  <p class="small muted job-memo-hint">Private note for this job (up to 100 characters).</p>
+  <label class="field-label" for="job-memo-input">{{ t('memo.label') }}</label>
+  <p class="small muted job-memo-hint">{{ t('memo.hint') }}</p>
   <div class="job-memo-row">
     <textarea
       id="job-memo-input"
       class="job-memo-input"
       name="memo"
       rows="2"
-      placeholder="Add a short note…"
+      placeholder="{{ t('memo.placeholder') }}"
       data-job-memo-input
     >{{ job.memo or '' }}</textarea>
     <div class="job-memo-actions">
-      <span class="small muted job-memo-counter" data-job-memo-counter aria-live="polite"></span>
-      <button type="button" class="btn btn-secondary btn-sm" data-job-memo-save>Save</button>
+      <span class="small muted job-memo-counter" data-job-memo-counter aria-live="polite">{{ t('memo.counter', n=(job.memo or '')|length) }}</span>
+      <button type="button" class="btn btn-secondary btn-sm" data-job-memo-save>{{ t('memo.save') }}</button>
     </div>
   </div>
   <p class="small job-memo-status" data-job-memo-status hidden></p>

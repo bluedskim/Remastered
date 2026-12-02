@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ locale }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -17,13 +17,36 @@
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script src="{{ static_url('anon-visit.js') }}"></script>
   <script src="{{ static_url('signup-source.js') }}"></script>
+  <script id="locale-messages" type="application/json">{{ locale_messages | tojson }}</script>
+  <script>
+  (function () {
+    var node = document.getElementById("locale-messages");
+    var catalog = {};
+    try {
+      catalog = node && node.textContent ? JSON.parse(node.textContent) : {};
+    } catch (e) {
+      catalog = {};
+    }
+  window.__LOCALE__ = "{{ locale }}";
+  window.__LOCALE_MESSAGES__ = catalog;
+  window.t = function (key, params) {
+    var msg = catalog[key] || key;
+    if (params) {
+      Object.keys(params).forEach(function (name) {
+        msg = msg.split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return msg;
+  };
+  })();
+  </script>
 </head>
 <body>
   <noscript>
     <div class="noscript-fallback wrap">
       {% block noscript %}
-      <h1>Remastered</h1>
-      <p>{{ site_description }}</p>
+      <h1>{{ t('home.hero.title') }}</h1>
+      <p>{{ t('home.hero.lead') }}</p>
       {% endblock %}
     </div>
   </noscript>
@@ -34,19 +57,35 @@
         <span class="brand-mark" aria-hidden="true">◆</span>
         <span class="brand-text">
           <span class="brand-name">Remastered</span>
-          <span class="brand-tagline">Loud, clear remasters from YouTube links</span>
+          <span class="brand-tagline">{{ t('brand.tagline') }}</span>
         </span>
       </a>
-      <nav class="site-auth" aria-label="Account">
-        {% if auth_user %}
-        <span class="auth-email" title="{{ auth_user.email_full }}">{{ auth_user.email_display }}</span>
-        <form class="auth-logout-form" method="post" action="/logout">
-          <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+      <nav class="site-header-actions" aria-label="{{ t('aria.site_nav') }}">
+        <form class="locale-switch" method="post" action="/locale" aria-label="{{ t('aria.language') }}">
+          <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}" />
+          {% if locale == 'en' %}
+          <span class="locale-current" aria-current="true">EN</span>
+          {% else %}
+          <button type="submit" name="locale" value="en" class="locale-choice">EN</button>
+          {% endif %}
+          <span class="locale-sep" aria-hidden="true">|</span>
+          {% if locale == 'ko' %}
+          <span class="locale-current" aria-current="true">한국어</span>
+          {% else %}
+          <button type="submit" name="locale" value="ko" class="locale-choice">한국어</button>
+          {% endif %}
         </form>
-        {% else %}
-        <a class="auth-link" href="/login">Log in</a>
-        <a class="auth-link auth-link-primary" href="/signup">Sign up</a>
-        {% endif %}
+        <div class="site-auth" aria-label="{{ t('aria.account') }}">
+          {% if auth_user %}
+          <span class="auth-email" title="{{ auth_user.email_full }}">{{ auth_user.email_display }}</span>
+          <form class="auth-logout-form" method="post" action="/logout">
+            <button type="submit" class="btn btn-ghost btn-sm">{{ t('nav.logout') }}</button>
+          </form>
+          {% else %}
+          <a class="auth-link" href="/login">{{ t('nav.login') }}</a>
+          <a class="auth-link auth-link-primary" href="/signup">{{ t('nav.signup') }}</a>
+          {% endif %}
+        </div>
       </nav>
     </header>
     <main class="site-main">
@@ -55,13 +94,13 @@
     <footer class="site-footer small muted">
       <p>
         {% if retention_exempt | default(false) %}
-        Files are kept until you delete them.
+        {{ t('footer.retention_kept') }}
         {% else %}
-        Files are deleted automatically after {{ privacy_retention_days | default(14) }} days.
+        {{ t('footer.retention_days', days=privacy_retention_days | default(14)) }}
         {% endif %}
-        <a href="/privacy">Privacy</a>
-        · <a href="/opensource">Open source</a>
-        · <a href="mailto:bluedskim@gmail.com">Contact</a>
+        <a href="/privacy">{{ t('footer.privacy') }}</a>
+        · <a href="/opensource">{{ t('footer.opensource') }}</a>
+        · <a href="mailto:bluedskim@gmail.com">{{ t('footer.contact') }}</a>
       </p>
     </footer>
   </div>
