@@ -262,5 +262,6 @@
   "log.requeued": "Job re-queued after the server restarted",
   "log.playback_failed": "Playback file preparation failed",
   "log.playback_failed_original": "Playback file preparation failed (original).",
-  "log.playback_failed_mastered": "Playback file preparation failed (mastered)."
+  "log.playback_failed_mastered": "Playback file preparation failed (mastered).",
+  "reference.genre.badge": "Reference"
 }

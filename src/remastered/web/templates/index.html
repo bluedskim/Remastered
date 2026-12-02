@@ -80,7 +80,7 @@
             data-ref-label="{{ opt.label | e }}"
             {% if loop.first %}selected{% endif %}
           >
-            {{ opt.genre | upper }} — {{ opt.label }}
+            {% if opt.genre == 'Reference' %}{{ t('reference.genre.badge') }}{% else %}{{ opt.genre | upper }}{% endif %} — {{ opt.label }}
           </option>
           {% endfor %}
         </select>

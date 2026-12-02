@@ -18,7 +18,7 @@
       {% endif %}
     </span>
     <div class="job-reference-youtube-text">
-      <span class="ref-genre ref-genre--compact">{{ job.reference_genre }}</span>
+      <span class="ref-genre ref-genre--compact">{% if job.reference_genre == 'Reference' %}{{ t('reference.genre.badge') }}{% else %}{{ job.reference_genre }}{% endif %}</span>
       <a class="ref-title job-reference-link ref-yt-title" href="{{ job.reference_url }}" target="_blank" rel="noopener noreferrer">{{ job.reference_label }}</a>
       {% if job.reference_author %}
       <span class="ref-yt-channel muted small">{{ job.reference_author }}</span>
@@ -26,7 +26,7 @@
     </div>
   </div>
   {% else %}
-  <span class="ref-genre ref-genre--compact">{{ job.reference_genre }}</span>
+  <span class="ref-genre ref-genre--compact">{% if job.reference_genre == 'Reference' %}{{ t('reference.genre.badge') }}{% else %}{{ job.reference_genre }}{% endif %}</span>
   <span class="ref-title">{{ job.reference_label }}</span>
   {% endif %}
   <ul class="job-reference-options small">

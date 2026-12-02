@@ -181,6 +181,38 @@ def test_locale_messages_embedded_for_js(locale_client: TestClient) -> None:
     assert "locale-messages" in html
 
 
+def _locale_script_json(html: str) -> dict:
+    match = re.search(
+        r'<script id="locale-messages" type="application/json">(.*?)</script>',
+        html,
+        flags=re.S,
+    )
+    assert match, "locale-messages script block missing"
+    raw = match.group(1).strip()
+    assert "&#34;" not in raw, "JSON was HTML-entity escaped"
+    return json.loads(raw)
+
+
+def test_embedded_locale_catalog_parses_and_has_keys(locale_client: TestClient) -> None:
+    html = locale_client.get("/").text
+    catalog = _locale_script_json(html)
+    assert catalog["nav.login"] == "Log in"
+    assert catalog["ref.summary.preset"]
+    assert catalog["memo.counter"]
+    assert catalog["spectrum.caption.tone"]
+
+
+def test_ko_page_lacks_raw_catalog_key_leaks(locale_client: TestClient) -> None:
+    locale_client.cookies.set(LOCALE_COOKIE, "ko")
+    html = locale_client.get("/").text
+    catalog = _locale_script_json(html)
+    assert catalog["ref.summary.preset"].startswith("레퍼런스")
+    visible = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
+    assert "ref.summary.preset" not in visible
+    assert "spectrum.caption.tone" not in visible
+    assert "memo.counter" not in visible
+
+
 def _assert_minimal_english_leaks(html: str) -> None:
     text = re.sub(r"<script[\s\S]*?</script>", " ", html, flags=re.I)
     text = re.sub(r"<style[\s\S]*?</style>", " ", text, flags=re.I)

@@ -134,7 +134,7 @@ templates = LocalizedJinja2Templates(directory=str(PACKAGE_DIR / "templates"))
 _default_translator = Translator(DEFAULT_LOCALE)
 templates.env.globals["t"] = _default_translator.t
 templates.env.globals["locale"] = DEFAULT_LOCALE
-templates.env.globals["locale_messages_json"] = "{}"
+templates.env.globals["locale_messages"] = _default_translator.messages_for_client()
 templates.env.globals["job_display_title"] = job_display_title
 templates.env.globals["static_url"] = static_url
 templates.env.globals["site_description"] = SITE_DESCRIPTION

@@ -161,9 +161,7 @@ def locale_template_context(request: Request) -> dict[str, Any]:
     return {
         "locale": locale,
         "t": translator.t,
-        "locale_messages_json": json.dumps(
-            translator.messages_for_client(), ensure_ascii=False
-        ),
+        "locale_messages": translator.messages_for_client(),
     }
 
 

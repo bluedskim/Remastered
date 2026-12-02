@@ -17,7 +17,7 @@
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   <script src="{{ static_url('anon-visit.js') }}"></script>
   <script src="{{ static_url('signup-source.js') }}"></script>
-  <script id="locale-messages" type="application/json">{{ locale_messages_json }}</script>
+  <script id="locale-messages" type="application/json">{{ locale_messages | tojson }}</script>
   <script>
   (function () {
     var node = document.getElementById("locale-messages");

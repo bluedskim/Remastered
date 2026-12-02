@@ -197,10 +197,12 @@ a:hover {
   font-weight: 600;
   color: var(--text);
   min-width: 0;
-  max-width: 100%;
+  max-width: 11rem;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: right;
 }
 
 .auth-logout-form {
@@ -344,6 +346,16 @@ a:hover {
   font-size: 0.82rem;
   color: var(--muted);
   font-weight: 500;
+  text-wrap: balance;
+}
+
+html[lang="ko"] body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+html[lang="ko"] .brand-tagline {
+  text-wrap: pretty;
 }
 
 @media (max-width: 520px) {
@@ -377,7 +389,8 @@ a:hover {
   }
 
   .auth-email {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
+    max-width: 8.5rem;
     text-align: right;
   }
 
@@ -768,6 +781,13 @@ select {
   flex: 1;
   min-width: 0;
   padding-right: 3.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+html[lang="ko"] .url-input-field::placeholder {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .url-input-clear {

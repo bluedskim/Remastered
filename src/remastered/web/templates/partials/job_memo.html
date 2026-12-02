@@ -16,7 +16,7 @@
       data-job-memo-input
     >{{ job.memo or '' }}</textarea>
     <div class="job-memo-actions">
-      <span class="small muted job-memo-counter" data-job-memo-counter aria-live="polite"></span>
+      <span class="small muted job-memo-counter" data-job-memo-counter aria-live="polite">{{ t('memo.counter', n=(job.memo or '')|length) }}</span>
       <button type="button" class="btn btn-secondary btn-sm" data-job-memo-save>{{ t('memo.save') }}</button>
     </div>
   </div>
