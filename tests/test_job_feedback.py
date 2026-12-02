@@ -182,6 +182,103 @@ def test_vote_toggle_and_switch(client: TestClient, caplog: pytest.LogCaptureFix
     assert switch.json()["counts"]["down"] == 0
 
 
+def test_explicit_null_clears_vote_and_is_idempotent(
+    client: TestClient,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(
+        "REMASTERED_WEB_VIDEO_DOWNLOAD_ALLOWED_EMAILS", "clearer@example.com"
+    )
+    reset_video_download_allowed_emails_cache()
+    _signup(client, caplog, "clearer@example.com")
+    job_id = _create_completed_job(client)
+    url = f"/api/jobs/{job_id}/feedback"
+
+    assert client.post(url, json={"rating": -1}).json()["rating"] == -1
+    cleared = client.post(url, json={"rating": None})
+    assert cleared.status_code == 200
+    assert cleared.json()["rating"] is None
+    assert cleared.json()["counts"] == {"up": 0, "down": 0}
+
+    # Clearing again (stale tab, double click) stays "no selection".
+    again = client.post(url, json={"rating": None})
+    assert again.status_code == 200
+    assert again.json()["rating"] is None
+
+    # Nothing is stored any more, so the admin feedback list has no row for it.
+    admin_page = client.get("/admin/feedback")
+    assert admin_page.status_code == 200
+    assert job_id not in admin_page.text
+
+    # Voting again after a clear works, and so does switching.
+    assert client.post(url, json={"rating": 1}).json()["rating"] == 1
+    assert client.post(url, json={"rating": -1}).json()["rating"] == -1
+    assert client.post(url, json={"rating": None}).json()["rating"] is None
+    reset_video_download_allowed_emails_cache()
+
+
+def test_missing_rating_key_is_still_rejected(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    _signup(client, caplog, "nokey@example.com")
+    job_id = _create_completed_job(client)
+    resp = client.post(f"/api/jobs/{job_id}/feedback", json={})
+    assert resp.status_code == 400
+    resp = client.post(f"/api/jobs/{job_id}/feedback", json={"rating": 0})
+    assert resp.status_code == 400
+
+
+def test_clear_requires_sign_in_and_own_job(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    _signup(client, caplog, "owner-clear@example.com")
+    job_id = _create_completed_job(client)
+    client.post(f"/api/jobs/{job_id}/feedback", json={"rating": 1})
+    anon = TestClient(fastapi_application)
+    assert (
+        anon.post(f"/api/jobs/{job_id}/feedback", json={"rating": None}).status_code
+        == 401
+    )
+    other = TestClient(fastapi_application)
+    _signup(other, caplog, "other-clear@example.com")
+    assert (
+        other.post(f"/api/jobs/{job_id}/feedback", json={"rating": None}).status_code
+        == 404
+    )
+    # Owner's vote is untouched by the failed attempts.
+    assert client.get("/").text.count('data-user-rating="1"') == 1
+
+
+def test_list_shows_no_feedback_icon_after_clear(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    _signup(client, caplog, "list-clear@example.com")
+    job_id = _create_completed_job(client, url="https://www.youtube.com/watch?v=listclear")
+    client.post(f"/api/jobs/{job_id}/feedback", json={"rating": -1})
+    assert f'data-job-id="{job_id}"' in client.get("/api/jobs/list").json()["html"]
+    client.post(f"/api/jobs/{job_id}/feedback", json={"rating": None})
+    html = client.get("/api/jobs/list").json()["html"]
+    assert "data-feedback-rating=" not in html
+    assert "data-job-feedback" not in html
+    home = client.get("/")
+    assert "data-feedback-rating=" not in home.text.split("<script")[0]
+
+
+def test_detail_page_has_no_selection_after_clear(
+    client: TestClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    _signup(client, caplog, "detail-clear@example.com")
+    job_id = _create_completed_job(client)
+    client.post(f"/api/jobs/{job_id}/feedback", json={"rating": 1})
+    client.post(f"/api/jobs/{job_id}/feedback", json={"rating": None})
+    page = client.get(f"/jobs/{job_id}")
+    assert page.status_code == 200
+    assert 'data-user-rating=""' in page.text
+    assert 'data-feedback-rating="1"' in page.text
+    assert 'data-feedback-rating="-1"' in page.text
+
+
 def test_other_user_cannot_vote(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
     _signup(client, caplog, "owner-fb@example.com")
     job_id = _create_completed_job(client)

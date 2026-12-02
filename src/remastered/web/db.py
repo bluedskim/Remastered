@@ -1212,6 +1212,15 @@ class JobStore:
         counts = self.job_feedback_counts(job_id)
         return {"rating": result_rating, "counts": counts}
 
+    def clear_job_feedback(self, job_id: str, user_id: str) -> dict[str, Any]:
+        """Remove the user's vote (no selection). Safe to call when none exists."""
+        with self._conn() as conn:
+            conn.execute(
+                "DELETE FROM job_feedback WHERE job_id = ? AND user_id = ?",
+                (job_id, user_id),
+            )
+        return {"rating": None, "counts": self.job_feedback_counts(job_id)}
+
     def list_job_feedback_admin(self, limit: int = 500) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 2000))
         with self._conn() as conn:

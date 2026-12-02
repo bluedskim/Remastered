@@ -567,9 +567,17 @@ html[lang="ko"] .privacy-body {
   transition: border-color 0.15s, background 0.15s, transform 0.1s;
 }
 
-.job-feedback-btn:hover:not(:disabled) {
-  border-color: rgba(168, 85, 247, 0.45);
-  background: rgba(139, 92, 246, 0.12);
+/* Hover only on real pointers: on touch screens :hover sticks after a tap and
+   made a just-cleared vote look still selected. */
+@media (hover: hover) {
+  .job-feedback-btn:hover:not(:disabled) {
+    border-color: rgba(168, 85, 247, 0.45);
+    background: rgba(139, 92, 246, 0.12);
+  }
+}
+
+.job-feedback[hidden] {
+  display: none;
 }
 
 .job-feedback-btn:disabled {

@@ -22,6 +22,18 @@
     } else {
       root.setAttribute("data-user-rating", String(rating));
     }
+    // My jobs rows only ever show the selected icon, so a cleared vote
+    // leaves nothing to show.
+    if (root.classList.contains("job-feedback--list")) {
+      root.hidden = rating === null || rating === undefined;
+    }
+  }
+
+  function currentRating(root) {
+    var v = root.getAttribute("data-user-rating");
+    if (v === null || v === "") return null;
+    var n = Number(v);
+    return n === 1 || n === -1 ? n : null;
   }
 
   function sendVote(root, jobId, rating) {
@@ -81,7 +93,9 @@
       btn.addEventListener("click", function () {
         var v = Number(btn.getAttribute("data-feedback-rating"));
         if (v !== 1 && v !== -1) return;
-        sendVote(root, jobId, v);
+        // Clicking the icon that is already selected clears the vote
+        // (sent as an explicit null so the server never has to guess).
+        sendVote(root, jobId, currentRating(root) === v ? null : v);
       });
     });
   }
