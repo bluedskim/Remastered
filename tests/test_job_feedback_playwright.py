@@ -187,3 +187,76 @@ def test_job_feedback_screenshots(feedback_screenshots_site) -> None:
         browser.close()
 
     assert desktop.is_file() and mobile.is_file() and admin_shot.is_file()
+
+
+def _launch_chromium(p):
+    try:
+        return p.chromium.launch(headless=True)
+    except Exception:  # noqa: BLE001
+        return p.chromium.launch(headless=True, channel="chrome")
+
+
+def _pressed(page, scope: str) -> dict[str, str | None]:
+    return {
+        rating: page.locator(f'{scope} [data-feedback-rating="{rating}"]').get_attribute(
+            "aria-pressed"
+        )
+        for rating in ("1", "-1")
+    }
+
+
+def test_job_feedback_click_selected_again_clears(feedback_screenshots_site) -> None:
+    base, job_id, cookies = feedback_screenshots_site
+    with sync_playwright() as p:
+        browser = _launch_chromium(p)
+        ctx = browser.new_context(viewport={"width": 1100, "height": 900})
+        ctx.add_cookies(cookies)
+        page = ctx.new_page()
+        dialogs: list[str] = []
+        page.on("dialog", lambda d: (dialogs.append(d.message), d.dismiss()))
+
+        # Detail page starts with the thumbs-up from the fixture.
+        page.goto(f"{base}/jobs/{job_id}", wait_until="networkidle")
+        scope = ".job-feedback"
+        assert _pressed(page, scope) == {"1": "true", "-1": "false"}
+
+        # Click the selected thumbs-up again -> no selection, kept after reload.
+        page.locator(f'{scope} [data-feedback-rating="1"]').click()
+        page.wait_for_function(
+            "() => !document.querySelector('.job-feedback').hasAttribute('data-user-rating')"
+        )
+        assert _pressed(page, scope) == {"1": "false", "-1": "false"}
+        page.reload(wait_until="networkidle")
+        assert _pressed(page, scope) == {"1": "false", "-1": "false"}
+
+        # Select thumbs-down, then switch to thumbs-up, then clear thumbs-up.
+        page.locator(f'{scope} [data-feedback-rating="-1"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('.job-feedback').dataset.userRating === '-1'"
+        )
+        assert _pressed(page, scope) == {"1": "false", "-1": "true"}
+        page.locator(f'{scope} [data-feedback-rating="1"]').click()
+        page.wait_for_function(
+            "() => document.querySelector('.job-feedback').dataset.userRating === '1'"
+        )
+        assert _pressed(page, scope) == {"1": "true", "-1": "false"}
+
+        # My jobs list shows only the selected icon; clearing there hides it.
+        page.goto(f"{base}/", wait_until="networkidle")
+        row = page.locator(f'.job-feedback--list[data-job-id="{job_id}"]')
+        assert row.locator("[data-feedback-rating]").count() == 1
+        row.locator('[data-feedback-rating="1"]').click()
+        page.wait_for_function(
+            "(id) => document.querySelector(`.job-feedback--list[data-job-id=\"${id}\"]`).hidden",
+            arg=job_id,
+        )
+        assert not row.is_visible()
+        page.reload(wait_until="networkidle")
+        assert page.locator(f'.job-feedback--list[data-job-id="{job_id}"]').count() == 0
+
+        # Detail page agrees: nothing selected on the server either.
+        page.goto(f"{base}/jobs/{job_id}", wait_until="networkidle")
+        assert _pressed(page, scope) == {"1": "false", "-1": "false"}
+        # No "could not save" alert at any point.
+        assert not dialogs
+        browser.close()

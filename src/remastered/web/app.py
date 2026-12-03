@@ -1231,12 +1231,19 @@ async def post_job_feedback_api(
         ) from exc
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="Invalid feedback request.")
-    try:
-        rating = int(body.get("rating"))
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(status_code=400, detail="Invalid feedback request.") from exc
-    if rating not in (1, -1):
-        raise HTTPException(status_code=400, detail="Invalid feedback request.")
+    # ``"rating": null`` clears the user's vote (no selection).
+    rating: int | None
+    if "rating" in body and body["rating"] is None:
+        rating = None
+    else:
+        try:
+            rating = int(body.get("rating"))
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=400, detail="Invalid feedback request."
+            ) from exc
+        if rating not in (1, -1):
+            raise HTTPException(status_code=400, detail="Invalid feedback request.")
 
     job = await run_in_threadpool(
         store.get_job_for_access,
@@ -1259,6 +1266,8 @@ async def post_job_feedback_api(
         )
 
     def _apply() -> dict:
+        if rating is None:
+            return store.clear_job_feedback(job_id, identity.account_id)
         return store.apply_job_feedback(job_id, identity.account_id, rating)
 
     try:
